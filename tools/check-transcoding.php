@@ -29,6 +29,27 @@ function verifyChunk(string $utf8, array $expected): int
         $checks += 2;
     }
 
+    foreach ([
+        ['UTF-16', "\xFE\xFF", "\xFF\xFE", 'UTF-16BE', 'UTF-16LE'],
+        ['UTF-32', "\x00\x00\xFE\xFF", "\xFF\xFE\x00\x00", 'UTF-32BE', 'UTF-32LE'],
+    ] as [$generic, $beBom, $leBom, $be, $le]) {
+        if (str_convert_encoding($utf8, 'UTF-8', $generic) !== $beBom . $expected[$be]
+            || str_convert_encoding($beBom . $expected[$be], $generic, 'UTF-8') !== $utf8
+            || str_convert_encoding($leBom . $expected[$le], $generic, 'UTF-8') !== $utf8) {
+            throw new RuntimeException('Incorrect BOM processing for ' . $generic);
+        }
+
+        // Without BOM, a leading FEFF/FFFE can be a transport signature.
+        // Explicit byte order is required for that ambiguous representation.
+        if (!str_starts_with($expected[$be], $beBom) && !str_starts_with($expected[$be], $leBom)) {
+            if (str_convert_encoding($expected[$be], $generic, 'UTF-8') !== $utf8) {
+                throw new RuntimeException('Incorrect default byte order for ' . $generic);
+            }
+            ++$checks;
+        }
+        $checks += 3;
+    }
+
     return $checks;
 }
 

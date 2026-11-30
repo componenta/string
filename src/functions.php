@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Componenta\String;
 
+use Componenta\String\Internal\Encoding;
 use Componenta\String\Internal\Unicode;
 use Componenta\String\Internal\Units;
 use Componenta\String\Internal\WordBoundaries;
 use InvalidArgumentException;
+use IntlChar;
 use RuntimeException;
 
 /** Tests UTF-8 without changing input or global encoding settings. */
@@ -209,12 +211,34 @@ function str_mask(string $value, int $visiblePrefix = 0, int $visibleSuffix = 0,
     Unicode::requireValid($value);
     Unicode::requireValid($mask);
 
-    // One non-mark, non-space, non-control code point, limiting expansion.
-    $validMask = preg_match('/\A[\p{L}\p{N}\p{P}\p{S}]\z/u', $mask);
-    if ($validMask === false) {
-        throw new RuntimeException('Unable to validate mask: ' . preg_last_error_msg());
+    // IntlChar accepts exactly one Unicode code point. Use Unicode general
+    // categories directly, independent of PCRE configuration.
+    if (mb_strlen($mask, 'UTF-8') !== 1) {
+        throw new InvalidArgumentException('Mask must be one letter, number, punctuation mark or symbol.');
     }
-    if ($validMask !== 1) {
+
+    $category = IntlChar::charType($mask);
+    if (!in_array($category, [
+        IntlChar::CHAR_CATEGORY_UPPERCASE_LETTER,
+        IntlChar::CHAR_CATEGORY_LOWERCASE_LETTER,
+        IntlChar::CHAR_CATEGORY_TITLECASE_LETTER,
+        IntlChar::CHAR_CATEGORY_MODIFIER_LETTER,
+        IntlChar::CHAR_CATEGORY_OTHER_LETTER,
+        IntlChar::CHAR_CATEGORY_DECIMAL_DIGIT_NUMBER,
+        IntlChar::CHAR_CATEGORY_LETTER_NUMBER,
+        IntlChar::CHAR_CATEGORY_OTHER_NUMBER,
+        IntlChar::CHAR_CATEGORY_DASH_PUNCTUATION,
+        IntlChar::CHAR_CATEGORY_START_PUNCTUATION,
+        IntlChar::CHAR_CATEGORY_END_PUNCTUATION,
+        IntlChar::CHAR_CATEGORY_CONNECTOR_PUNCTUATION,
+        IntlChar::CHAR_CATEGORY_OTHER_PUNCTUATION,
+        IntlChar::CHAR_CATEGORY_INITIAL_PUNCTUATION,
+        IntlChar::CHAR_CATEGORY_FINAL_PUNCTUATION,
+        IntlChar::CHAR_CATEGORY_MATH_SYMBOL,
+        IntlChar::CHAR_CATEGORY_CURRENCY_SYMBOL,
+        IntlChar::CHAR_CATEGORY_MODIFIER_SYMBOL,
+        IntlChar::CHAR_CATEGORY_OTHER_SYMBOL,
+    ], true)) {
         throw new InvalidArgumentException('Mask must be one letter, number, punctuation mark or symbol.');
     }
 
@@ -322,59 +346,10 @@ function str_camel(string $value): string
 
 /**
  * Strict iconv conversion, without //IGNORE or //TRANSLIT modifiers.
- * Encodings must be recognized by mbstring and iconv. Mappings depend on the platform's iconv.
+ * Generic UTF-16/32 consumes an optional BOM and defaults to big-endian.
+ * Generic UTF-16/32 output has a big-endian BOM; explicit endianness does not.
  */
 function str_convert_encoding(string $value, string $from, string $to): string
 {
-    $alphanumeric = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    $nameCharacters = $alphanumeric . '._:-';
-
-    foreach ([$from, $to] as $encoding) {
-        if (strspn($encoding, $alphanumeric) === 0 || strspn($encoding, $nameCharacters) !== strlen($encoding)) {
-            throw new InvalidArgumentException('Encoding names must be explicit, without conversion modifiers.');
-        }
-    }
-
-    // iconv implementations may accept out-of-range Unicode scalars (including
-    // obsolete five-byte UTF-8 sequences). Require both libraries to recognize
-    // the encoding and validate the input before calling iconv.
-    try {
-        $validInput = mb_check_encoding($value, $from);
-        if (!mb_check_encoding('', $to)) {
-            throw new InvalidArgumentException('Unsupported target encoding.');
-        }
-    } catch (\ValueError $exception) {
-        throw new InvalidArgumentException('Unsupported encoding.', previous: $exception);
-    }
-
-    if (!$validInput) {
-        throw new InvalidArgumentException('Input is not valid in the source encoding.');
-    }
-
-    // iconv reports expected conversion failures as native notices/warnings.
-    // The synchronous call invokes no user callback; always restore the caller's
-    // handler, including when the native operation throws.
-    $diagnostic = false;
-    set_error_handler(static function (int $severity, string $message) use (&$diagnostic): bool {
-        $diagnostic = true;
-
-        return true;
-    }, E_NOTICE | E_WARNING);
-
-    try {
-        $result = iconv($from, $to, $value);
-    } finally {
-        restore_error_handler();
-    }
-
-    // Do not throw through the native call: let iconv finish its cleanup.
-    if ($result === false || $diagnostic) {
-        throw new InvalidArgumentException('Invalid input, unsupported encoding, or unrepresentable output.');
-    }
-
-    if (!mb_check_encoding($result, $to)) {
-        throw new RuntimeException('Converter returned invalid data for the target encoding.');
-    }
-
-    return $result;
+    return Encoding::convert($value, $from, $to);
 }

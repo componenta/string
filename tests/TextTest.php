@@ -228,8 +228,8 @@ it('does not depend on PCRE limits when checking encoding and locale identifiers
             ->toThrow(InvalidArgumentException::class, 'Encoding names must be explicit');
         expect(fn() => str_words('one two', "en-US\0"))
             ->toThrow(InvalidArgumentException::class, 'Locale must be');
-        expect(fn() => str_mask('secret', mask: '*'))
-            ->toThrow(RuntimeException::class, 'Unable to validate mask: Backtrack limit exhausted');
+        expect(str_mask('secret', mask: '*'))->toBe('******')
+            ->and(fn() => str_mask('secret', mask: ' '))->toThrow(InvalidArgumentException::class);
     } finally {
         ini_set('pcre.backtrack_limit', (string) $old);
     }
@@ -252,4 +252,83 @@ it('enforces explicit delimiters and default arguments for ordinary calls', func
         ->and(str_collapse_whitespace(" a \t b "))->toBe('a b')
         ->and(str_mask('secret'))->toBe('******')
         ->and(str_truncate('abcd', 2))->toBe('a…');
+});
+
+it('accepts exactly the Unicode general categories promised for masking', function (): void {
+    foreach (['A', 'a', 'ǅ', 'ʰ', '中', '9', 'Ⅳ', '²', '-', '(', ')', '_', '!', '‘', '’', '+', '€', 'ˆ', '★'] as $mask) {
+        expect(str_mask("e\u{0301}x", mask: $mask))->toBe($mask . $mask);
+    }
+
+    foreach (["\u{0301}", "\u{0903}", "\u{20DD}", "\u{200D}", "\u{E000}", "\u{0378}", "\u{00A0}", "\n", '', 'ab'] as $mask) {
+        expect(fn() => str_mask('x', mask: $mask))->toThrow(InvalidArgumentException::class);
+    }
+});
+
+it('decodes generic Unicode encodings with a deterministic big-endian default and optional BOM', function (): void {
+    foreach (['UTF-16', 'utf16', 'uTf-16'] as $name) {
+        expect(str_convert_encoding("\x00\x41", $name, 'UTF-8'))->toBe('A')
+            ->and(str_convert_encoding("\xFE\xFF\x00\x41", $name, 'UTF-8'))->toBe('A')
+            ->and(str_convert_encoding("\xFF\xFE\x41\x00", $name, 'UTF-8'))->toBe('A')
+            ->and(str_convert_encoding('A', 'UTF-8', $name))->toBe("\xFE\xFF\x00\x41")
+            ->and(str_convert_encoding("\xFE\xFF", $name, 'UTF-8'))->toBe('')
+            ->and(str_convert_encoding('', 'UTF-8', $name))->toBe("\xFE\xFF");
+    }
+
+    foreach (['UTF-32', 'utf32', 'UCS-4', 'ucs4', 'ISO-10646-UCS-4'] as $name) {
+        expect(str_convert_encoding("\x00\x00\x00\x41", $name, 'UTF-8'))->toBe('A')
+            ->and(str_convert_encoding("\x00\x00\xFE\xFF\x00\x00\x00\x41", $name, 'UTF-8'))->toBe('A')
+            ->and(str_convert_encoding("\xFF\xFE\x00\x00\x41\x00\x00\x00", $name, 'UTF-8'))->toBe('A')
+            ->and(str_convert_encoding('A', 'UTF-8', $name))->toBe("\x00\x00\xFE\xFF\x00\x00\x00\x41")
+            ->and(str_convert_encoding("\x00\x00\xFE\xFF", $name, 'UTF-8'))->toBe('')
+            ->and(str_convert_encoding('', 'UTF-8', $name))->toBe("\x00\x00\xFE\xFF");
+    }
+
+    foreach (['UCS-2', 'ucs2', 'ISO-10646-UCS-2', 'UNICODE'] as $name) {
+        expect(str_convert_encoding("\x00\x41", $name, 'UTF-8'))->toBe('A')
+            ->and(str_convert_encoding("\xFF\xFE\x41\x00", $name, 'UTF-8'))->toBe('A')
+            ->and(str_convert_encoding('A', 'UTF-8', $name))->toBe("\xFE\xFF\x00\x41")
+            ->and(fn() => str_convert_encoding('😀', 'UTF-8', $name))->toThrow(InvalidArgumentException::class);
+    }
+});
+
+it('consumes only a transport BOM and preserves literal BOM code points in explicit encodings', function (): void {
+    $value = "\u{FEFF}A\u{FEFF}\u{FFFE}";
+    foreach (['UTF-16', 'UTF-32', 'UCS-2', 'UCS-4'] as $name) {
+        expect(str_convert_encoding(str_convert_encoding($value, 'UTF-8', $name), $name, 'UTF-8'))->toBe($value);
+    }
+
+    expect(str_convert_encoding("\xFE\xFF\x00\x41", 'UTF-16BE', 'UTF-8'))->toBe("\u{FEFF}A")
+        ->and(str_convert_encoding("\xFF\xFE\x41\x00", 'UTF-16LE', 'UTF-8'))->toBe("\u{FEFF}A")
+        ->and(str_convert_encoding("\x00\x00\xFE\xFF", 'UTF-32BE', 'UTF-8'))->toBe("\u{FEFF}")
+        ->and(str_convert_encoding("\xFF\xFE\x00\x00", 'UTF-32LE', 'UTF-8'))->toBe("\u{FEFF}")
+        ->and(str_convert_encoding("\u{FEFF}", 'UTF-8', 'UTF-16BE'))->toBe("\xFE\xFF");
+});
+
+it('validates UTF-16 and UTF-32 payloads in the byte order identified by the BOM', function (): void {
+    foreach ([
+        ["\xFE\xFF\xD8\x00", 'UTF-16'],
+        ["\xFF\xFE\x00\xD8", 'UTF-16'],
+        ["\x00\x00\xFE\xFF\x00\x11\x00\x00", 'UTF-32'],
+        ["\xFF\xFE\x00\x00\x00\x00\x11\x00", 'UTF-32'],
+        ["\x00\x11\x00\x00", 'UCS-4BE'],
+        ["\x00\x00\x11\x00", 'UCS-4LE'],
+        ["\xFE\xFF\x00", 'UTF-16'],
+        ["\x00\x00\xFE", 'UTF-32'],
+    ] as [$value, $encoding]) {
+        expect(fn() => str_convert_encoding($value, $encoding, 'UTF-8'))->toThrow(InvalidArgumentException::class);
+    }
+});
+
+it('supports explicit legacy byte-order aliases without accepting non-scalar UCS-4 data', function (): void {
+    foreach ([
+        ['byte2be', "\x00\x41"],
+        ['byte2le', "\x41\x00"],
+        ['byte4be', "\x00\x00\x00\x41"],
+        ['byte4le', "\x41\x00\x00\x00"],
+        ['UCS-4BE', "\x00\x00\x00\x41"],
+        ['UCS-4LE', "\x41\x00\x00\x00"],
+    ] as [$name, $value]) {
+        expect(str_convert_encoding($value, $name, 'UTF-8'))->toBe('A')
+            ->and(str_convert_encoding('A', 'UTF-8', $name))->toBe($value);
+    }
 });
