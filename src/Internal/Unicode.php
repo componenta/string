@@ -38,7 +38,7 @@ final class Unicode
             NormalizationForm::NFKD => Normalizer::FORM_KD,
         });
 
-        if ($result === false) {
+        if (!is_string($result)) {
             throw new RuntimeException('Unicode normalization failed.');
         }
 

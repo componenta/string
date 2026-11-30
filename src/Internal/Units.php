@@ -69,7 +69,10 @@ final class Units
         return $result;
     }
 
-    /** @return list<string> */
+    /**
+     * @param positive-int $size
+     * @return list<string>
+     */
     public static function split(string $value, int $size, LengthUnit $unit): array
     {
         if ($value === '') {
@@ -94,7 +97,11 @@ final class Units
             throw new RuntimeException('Unable to split graphemes.');
         }
 
-        return array_values($result);
+        // ext-intl guarantees an array of strings on success.
+        /** @var list<string> $chunks */
+        $chunks = array_values($result);
+
+        return $chunks;
     }
 
     public static function position(string $value, string $needle, int $offset, LengthUnit $unit): ?int

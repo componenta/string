@@ -286,7 +286,7 @@ function str_name_words(string $value): array
         throw new RuntimeException('Unable to split name: ' . preg_last_error_msg());
     }
 
-    return array_values($parts);
+    return $parts;
 }
 
 function str_snake(string $value): string

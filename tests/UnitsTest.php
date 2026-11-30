@@ -46,9 +46,13 @@ it('rejects invalid UTF-8 before all Unicode operations', function (string $valu
     }
 })->with(["\xFF", "\xC0\xAF", "\xED\xA0\x80", "\xF4\x90\x80\x80", "\xE2\x82"]);
 
-it('round trips chunks and slices by all units', function (string $value): void {
+it('round trips chunks and slices by all units', function (string $value, int $bytes, int $points, int $graphemes): void {
     foreach (LengthUnit::cases() as $unit) {
-        $length = str_length($value, $unit);
+        $length = match ($unit) {
+            LengthUnit::Byte => $bytes,
+            LengthUnit::CodePoint => $points,
+            LengthUnit::Grapheme => $graphemes,
+        };
         foreach ([1, 2, 3, PHP_INT_MAX] as $size) {
             $chunks = str_chunks($value, $size, $unit);
             expect(implode('', $chunks))->toBe($value);
