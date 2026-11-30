@@ -20,10 +20,10 @@ PHP 8.5 mbstring uses Unicode 17.0 data regardless of the runtime ICU version (s
 
 ```bash
 curl --fail --location --retry 3 "https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt" -o /tmp/componenta-unicode/CaseFolding.txt
-composer casefold -- /tmp/componenta-unicode/CaseFolding.txt
+composer casefold -- /tmp/componenta-unicode/CaseFolding.txt /tmp/componenta-unicode/NormalizationTest.txt
 ```
 
-The runner rejects PHP versions outside the 8.5 minor series, rather than silently testing a potentially different mbstring Unicode version. Normalization conformance also checks canonical comparison for every pair in each official normalization vector.
+The runner rejects PHP versions outside the 8.5 minor series, rather than silently testing a potentially different mbstring Unicode version. Normalization conformance also checks canonical comparison for every pair in each official normalization vector. When the optional second argument is provided, the case-fold runner independently checks D145 canonical caseless comparison for all 25 ordered pairs in every version-matched normalization vector and both directions of every full case-fold mapping. The expected initial NFD comes from the official normalization fixture; case folding is performed by simultaneous literal substitutions from the official CaseFolding.txt map, followed by native ICU NFD. This deliberately does not call the library's case-fold implementation to construct the expected equality result. The final NFD uses the runtime ICU, whose behavior is checked separately by the normalization conformance runner. CI always supplies both fixtures.
 
 ## Unicode transcoding
 
