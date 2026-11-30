@@ -7,6 +7,7 @@ namespace Componenta\String\Internal;
 use Componenta\String\NormalizationForm;
 use InvalidArgumentException;
 use IntlBreakIterator;
+use IntlException;
 use Normalizer;
 use RuntimeException;
 
@@ -31,12 +32,16 @@ final class Unicode
 
     public static function normalize(string $value, NormalizationForm $form): string
     {
-        $result = Normalizer::normalize($value, match ($form) {
-            NormalizationForm::NFC => Normalizer::FORM_C,
-            NormalizationForm::NFD => Normalizer::FORM_D,
-            NormalizationForm::NFKC => Normalizer::FORM_KC,
-            NormalizationForm::NFKD => Normalizer::FORM_KD,
-        });
+        try {
+            $result = Normalizer::normalize($value, match ($form) {
+                NormalizationForm::NFC => Normalizer::FORM_C,
+                NormalizationForm::NFD => Normalizer::FORM_D,
+                NormalizationForm::NFKC => Normalizer::FORM_KC,
+                NormalizationForm::NFKD => Normalizer::FORM_KD,
+            });
+        } catch (IntlException $exception) {
+            throw new RuntimeException('Unicode normalization failed.', previous: $exception);
+        }
 
         if (!is_string($result)) {
             throw new RuntimeException('Unicode normalization failed.');
@@ -58,10 +63,14 @@ final class Unicode
 
     public static function characters(string $value): IntlBreakIterator
     {
-        $iterator = IntlBreakIterator::createCharacterInstance('root');
+        try {
+            $iterator = IntlBreakIterator::createCharacterInstance('root');
 
-        if ($iterator === null || !$iterator->setText($value)) {
-            throw new RuntimeException('Unable to initialize grapheme segmentation.');
+            if ($iterator === null || !$iterator->setText($value)) {
+                throw new RuntimeException('Unable to initialize grapheme segmentation.');
+            }
+        } catch (IntlException $exception) {
+            throw new RuntimeException('Unable to initialize grapheme segmentation.', previous: $exception);
         }
 
         return $iterator;

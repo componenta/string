@@ -26,11 +26,23 @@ final readonly class IcuTransliterator implements TransliteratorInterface
             throw new InvalidArgumentException('Transform identifier must not contain NUL.');
         }
 
+        // intl.error_level may emit a diagnostic before returning null or
+        // raising IntlException. Do not let an application handler replace the
+        // public argument exception. No ini setting is changed.
+        $errorLevel = (int) ini_get('intl.error_level');
+        if ($errorLevel !== 0) {
+            set_error_handler(static fn(int $severity, string $message): bool => true, $errorLevel);
+        }
+
         try {
             $this->transliterator = Transliterator::create($id)
                 ?? throw new InvalidArgumentException('Invalid ICU transform identifier.');
         } catch (IntlException $exception) {
             throw new InvalidArgumentException('Invalid ICU transform identifier.', previous: $exception);
+        } finally {
+            if ($errorLevel !== 0) {
+                restore_error_handler();
+            }
         }
     }
 

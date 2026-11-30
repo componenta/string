@@ -332,3 +332,88 @@ it('supports explicit legacy byte-order aliases without accepting non-scalar UCS
             ->and(str_convert_encoding('A', 'UTF-8', $name))->toBe($value);
     }
 });
+
+it('rejects non-reversible legacy character mappings even when iconv reports success', function (): void {
+    // These mappings are not necessarily identical across libc/libiconv
+    // versions. Compare against the actual platform decoder; on glibc the
+    // yen, wave dash and minus sign cases are real successful-but-lossy
+    // conversions, not unsupported encoding errors.
+    $cases = [
+        ['¥', 'CP932'],
+        ['¥', 'EUC-JP'],
+        ['\\', 'SHIFT_JIS'],
+        ['~', 'SHIFT_JIS'],
+        ['〜', 'CP932'],
+        ['−', 'CP932'],
+        ['日本語', 'CP932'],
+        ['日本語', 'EUC-JP'],
+        ['日本語', 'ISO-2022-JP'],
+    ];
+
+    $convert = static function (string $value, string $from, string $to): string|false {
+        $failed = false;
+        set_error_handler(static function () use (&$failed): bool {
+            $failed = true;
+
+            return true;
+        }, E_NOTICE | E_WARNING);
+        try {
+            $result = iconv($from, $to, $value);
+
+            return $failed ? false : $result;
+        } finally {
+            restore_error_handler();
+        }
+    };
+
+    foreach ($cases as [$value, $encoding]) {
+        $encoded = $convert($value, 'UTF-8', $encoding);
+        if ($encoded === false || $convert($encoded, $encoding, 'UTF-8') !== $value
+            || !mb_check_encoding($encoded, $encoding)) {
+            try {
+                str_convert_encoding($value, 'UTF-8', $encoding);
+                throw new LogicException('Expected an unsupported or lossy conversion to fail.');
+            } catch (InvalidArgumentException|RuntimeException $exception) {
+                expect($exception->getMessage())->not->toBe('');
+            }
+            continue;
+        }
+
+        expect(str_convert_encoding($value, 'UTF-8', $encoding))->toBe($encoded)
+            ->and(str_convert_encoding($encoded, $encoding, 'UTF-8'))->toBe($value);
+    }
+});
+
+it('preserves the source Unicode sequence across legacy-to-legacy conversions', function (): void {
+    // ISO-8859-1 0xA5 is U+00A5, not a backslash. On glibc CP932 can
+    // encode U+00A5 but cannot decode it back to the same character.
+    $encoded = str_convert_encoding("\xA5", 'ISO-8859-1', 'UTF-8');
+    expect($encoded)->toBe('¥')
+        ->and(str_convert_encoding("\xE9", 'ISO-8859-1', 'UTF-16BE'))->toBe("\x00\xE9")
+        ->and(str_convert_encoding("\x00\xE9", 'UTF-16BE', 'ISO-8859-1'))->toBe("\xE9");
+
+    if (ICONV_IMPL === 'glibc') {
+        expect(iconv('UTF-8', 'CP932', '¥'))->toBe('\\')
+            ->and(iconv('CP932', 'UTF-8', '\\'))->toBe('\\')
+            ->and(fn() => str_convert_encoding("\xA5", 'ISO-8859-1', 'CP932'))
+            ->toThrow(InvalidArgumentException::class, 'Conversion would change Unicode characters.');
+    }
+});
+
+it('rejects surrogate UCS-2 data even in identity conversions', function (): void {
+    foreach ([
+        ["\xD8\x00", 'UCS-2BE'],
+        ["\x00\xD8", 'UCS-2LE'],
+        ["\xFE\xFF\xD8\x00", 'UCS-2'],
+    ] as [$value, $encoding]) {
+        expect(fn() => str_convert_encoding($value, $encoding, $encoding))->toThrow(InvalidArgumentException::class)
+            ->and(fn() => str_convert_encoding($value, $encoding, 'UTF-8'))->toThrow(InvalidArgumentException::class);
+    }
+});
+
+it('preserves arbitrary valid UTF-8 bytes when using the UTF8 alias', function (): void {
+    $value = "\0\u{FEFF}e\u{0301}👩🏽‍💻\u{10FFFF}";
+    expect(str_convert_encoding($value, 'UTF8', 'utf-8'))->toBe($value)
+        ->and(str_convert_encoding($value, 'UTF-8', 'utf8'))->toBe($value)
+        ->and(fn() => str_convert_encoding("\xFF", 'UTF8', 'UTF8'))->toThrow(InvalidArgumentException::class);
+});

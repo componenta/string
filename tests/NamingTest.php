@@ -109,3 +109,30 @@ it('reports a genuine slug processing failure when PCRE refuses a match', functi
         ini_set('pcre.backtrack_limit', (string) $old);
     }
 });
+
+it('keeps transliterator argument errors independent of intl diagnostics and restores handlers', function (): void {
+    $oldLevel = ini_get('intl.error_level');
+    $oldExceptions = ini_get('intl.use_exceptions');
+    $handler = static function (int $severity, string $message): bool {
+        throw new LogicException('Unexpected native diagnostic: ' . $message);
+    };
+    set_error_handler($handler);
+
+    try {
+        ini_set('intl.error_level', (string) E_WARNING);
+        foreach (['0', '1'] as $setting) {
+            ini_set('intl.use_exceptions', $setting);
+            expect(fn() => new IcuTransliterator('Componenta-Invalid-Transform-123'))
+                ->toThrow(InvalidArgumentException::class, 'Invalid ICU transform identifier.')
+                ->and(get_error_handler())->toBe($handler)
+                ->and((new IcuTransliterator('Latin-ASCII'))->transliterate('Crème'))->toBe('Creme')
+                ->and(get_error_handler())->toBe($handler)
+                ->and(ini_get('intl.error_level'))->toBe((string) E_WARNING)
+                ->and(ini_get('intl.use_exceptions'))->toBe($setting);
+        }
+    } finally {
+        restore_error_handler();
+        ini_set('intl.error_level', (string) $oldLevel);
+        ini_set('intl.use_exceptions', (string) $oldExceptions);
+    }
+});

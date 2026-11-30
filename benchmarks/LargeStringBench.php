@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\String\Benchmarks;
 
 use PhpBench\Attributes as Bench;
+use function Componenta\String\str_convert_encoding;
 use function Componenta\String\str_position;
 use function Componenta\String\str_snake;
 use function Componenta\String\str_truncate;
@@ -43,6 +44,16 @@ final class LargeStringBench
     public function benchCombiningPartialMatches(): void
     {
         str_position($this->combining, 'a');
+    }
+
+    public function benchUtf8ToUtf16(): void
+    {
+        str_convert_encoding($this->regional, 'UTF-8', 'UTF-16LE');
+    }
+
+    public function benchUtf8Identity(): void
+    {
+        str_convert_encoding($this->regional, 'UTF-8', 'UTF-8');
     }
 
     public function benchTruncateLarge(): void

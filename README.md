@@ -27,7 +27,7 @@ str_snake('XMLHttpRequest'); // xml_http_request
 
 ## Contracts
 
-All functions are in the `Componenta\String` namespace. See [API reference](docs/api.md) for signatures, edge cases and security constraints. Byte operations accept arbitrary bytes. Unicode operations reject malformed UTF-8, rather than repairing or dropping bytes. Equality modes are explicit; search never silently normalizes. Slugging and transliteration are opt-in and potentially lossy.
+All functions are in the `Componenta\String` namespace. See [API reference](docs/api.md) for signatures, edge cases and security constraints. Byte operations accept arbitrary bytes. Unicode operations reject malformed UTF-8, rather than repairing or dropping bytes. Equality modes are explicit; search never silently normalizes. Slugging and transliteration are opt-in and potentially lossy. Encoding conversion rejects non-reversible mappings, even when the native converter accepts them.
 
 ## Development
 

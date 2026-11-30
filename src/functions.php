@@ -345,7 +345,7 @@ function str_camel(string $value): string
 }
 
 /**
- * Strict iconv conversion, without //IGNORE or //TRANSLIT modifiers.
+ * Lossless Unicode character conversion via iconv, without //IGNORE or //TRANSLIT.
  * Generic UTF-16/32 consumes an optional BOM and defaults to big-endian.
  * Generic UTF-16/32 output has a big-endian BOM; explicit endianness does not.
  */

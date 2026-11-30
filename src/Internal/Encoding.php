@@ -35,6 +35,35 @@ final class Encoding
             throw new InvalidArgumentException('Input is not valid in the source encoding.');
         }
 
+        // Use Unicode as the pivot: some iconv implementations accept
+        // non-reversible mappings even without //TRANSLIT (e.g. yen to
+        // backslash in CP932). Valid target bytes alone cannot detect this.
+        $decoded = $from === 'UTF-8' ? $value : self::nativeConvert($value, $from, 'UTF-8');
+
+        if (!mb_check_encoding($decoded, 'UTF-8')) {
+            throw new InvalidArgumentException('Source encoding does not represent valid Unicode scalar values.');
+        }
+
+        if ($to === 'UTF-8') {
+            return $decoded;
+        }
+
+        $result = self::nativeConvert($decoded, 'UTF-8', $to);
+        if (!mb_check_encoding($result, $to)) {
+            throw new RuntimeException('Converter returned invalid data for the target encoding.');
+        }
+
+        // Compare code points, not original bytes: stateful encodings and
+        // duplicate legacy mappings can encode the same text differently.
+        if (self::nativeConvert($result, $to, 'UTF-8') !== $decoded) {
+            throw new InvalidArgumentException('Conversion would change Unicode characters.');
+        }
+
+        return $bom . $result;
+    }
+
+    private static function nativeConvert(string $value, string $from, string $to): string
+    {
         // Capture diagnostics only for this synchronous native call. Restore
         // the application handler before returning or reporting an error.
         $diagnostic = false;
@@ -54,11 +83,7 @@ final class Encoding
             throw new InvalidArgumentException('Invalid input, unsupported encoding, or unrepresentable output.');
         }
 
-        if (!mb_check_encoding($result, $to)) {
-            throw new RuntimeException('Converter returned invalid data for the target encoding.');
-        }
-
-        return $bom . $result;
+        return $result;
     }
 
     private static function name(string $encoding): string
@@ -74,6 +99,7 @@ final class Encoding
         // particular, MIME names are not reliable canonical names for all
         // legacy encodings (different mappings may share a MIME name).
         return match (strtoupper($encoding)) {
+            'UTF8', 'UTF-8' => 'UTF-8',
             'UTF16', 'UTF-16' => 'UTF-16',
             'UTF32', 'UTF-32', 'UCS4', 'UCS-4', 'ISO-10646-UCS-4' => 'UTF-32',
             'UCS-4BE', 'BYTE4BE' => 'UTF-32BE',
