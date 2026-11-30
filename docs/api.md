@@ -51,7 +51,7 @@ None implements locale-aware collation, confusable detection, identifier prepara
 | `str_normalize_line_endings(string $value): string` | CRLF, CR, VT, FF, NEL, LS, PS to LF. |
 | `str_lines(string $value): array` | Splits normalized hard line endings; retains empty and trailing lines. Empty input yields ['']. |
 | `str_truncate(string $value, int $limit, string $suffix = '…', LengthUnit $unit = Grapheme): string` | Nonnegative total limit including suffix. Input fitting limit is unchanged. If suffix consumes budget, returns only its fitting prefix. |
-| `str_mask(string $value, int $visiblePrefix = 0, int $visibleSuffix = 0, string $mask = '*'): string` | Replaces hidden graphemes with one mask code point each. If requested visible ranges cover all input, masks everything. Mask must be one Unicode letter, number, punctuation or symbol. |
+| `str_mask(string $value, int $visiblePrefix = 0, int $visibleSuffix = 0, string $mask = '*'): string` | Replaces hidden graphemes with one mask code point each. If requested visible ranges cover all input, masks everything. Mask must be one Unicode letter, number, punctuation or symbol; validation failures caused by PCRE resource limits are runtime errors. |
 | `str_words(string $value, string $locale = 'root'): array` | ICU lexical word segments (including numbers), excludes nonword punctuation and whitespace. |
 | `str_truncate_words(string $value, int $limit, string $suffix = '…', string $locale = 'root'): string` | If there are more words than limit, preserves bytes through the last retained word and appends suffix. Zero returns suffix if any words exist. Punctuation-only input and input fitting word budget remain unchanged. |
 
@@ -63,13 +63,13 @@ Extractors return null for missing delimiters and '' for an existing empty resul
 
 `str_snake`, `str_kebab`, `str_pascal`, `str_camel` each accept a UTF-8 string and return a transformed string. Lowercasing and title-casing are Unicode default mappings. Empty or separator-only input returns empty. No promise of reversible or valid language identifiers.
 
-`TransliteratorInterface::transliterate(string $value): string` maps valid UTF-8 to valid UTF-8. `IcuTransliterator::__construct(string $id = 'Any-Latin; Latin-ASCII')` accepts a trusted ICU transform identifier and reuses the created transform.
+`TransliteratorInterface::transliterate(string $value): string` maps valid UTF-8 to valid UTF-8. `IcuTransliterator::__construct(string $id = 'Any-Latin; Latin-ASCII')` accepts a trusted, nonempty valid UTF-8 ICU transform identifier without NUL and reuses the created transform. Both interfaces require valid UTF-8 input; processing errors are reported as runtime exceptions. Custom implementations must fulfill the same contract.
 
 `SluggerInterface::slug(string $value): string` produces an ASCII slug. `Slugger::__construct(?TransliteratorInterface $transliterator = null, string $separator = '-')` uses ICU by default. Only '-' and '_' separators are accepted. NFC-normalize, transliterate, lowercase ASCII and collapse non-ASCII-alphanumeric runs; trim separators. Empty result is valid. Slugs are not unique, reversible, or a security control. Persist generated slugs rather than recomputing after ICU upgrades.
 
 ## Encoding
 
-`str_convert_encoding(string $value, string $from, string $to): string` uses iconv with explicit encoding names recognized by both iconv and mbstring. Input and output are validated with mbstring, preventing acceptance of malformed UTF-8 even on permissive iconv implementations. Modifiers such as //IGNORE and //TRANSLIT are rejected. Unsupported encodings, malformed input or unrepresentable output cause an exception; no silent recovery is requested. Native iconv conversion notices and warnings are translated to argument exceptions by a scoped error handler restored in finally. No application error handler is retained or changed after the call. Supported names and mapping behavior depend on the platform's iconv implementation. The method does not guess encodings.
+`str_convert_encoding(string $value, string $from, string $to): string` uses iconv with explicit encoding names recognized by both iconv and mbstring. Input and output are validated with mbstring, preventing acceptance of malformed UTF-8 even on permissive iconv implementations. Modifiers such as //IGNORE and //TRANSLIT are rejected. Unsupported encodings, malformed input or unrepresentable output cause an exception; no silent recovery is requested. Native iconv conversion notices and warnings are captured by a scoped error handler restored in finally, then translated to argument exceptions after the native call returns. No application error handler is retained or changed after the call. Supported names and mapping behavior depend on the platform's iconv implementation. The method does not guess encodings.
 
 ## References
 

@@ -237,3 +237,21 @@ it('agrees with an exhaustive explicit grapheme-boundary search oracle for all s
 
     expect(count($inputs))->toBe(511);
 });
+
+it('searches after multibyte offsets in code-point mode without confusing bytes and points', function (): void {
+    $value = "é👩aé👩b";
+    expect(str_position($value, '👩', 2, LengthUnit::CodePoint))->toBe(4)
+        ->and(str_position($value, 'é', 1, LengthUnit::CodePoint))->toBe(3)
+        ->and(str_position($value, 'b', 5, LengthUnit::CodePoint))->toBe(5)
+        ->and(str_position($value, 'b', 6, LengthUnit::CodePoint))->toBeNull()
+        ->and(str_position($value, 'b', 7, LengthUnit::CodePoint))->toBeNull()
+        ->and(str_position($value, 'a', 1, LengthUnit::CodePoint))->toBe(2);
+});
+
+it('finds matches whose next eligible start boundary skips several false byte matches', function (): void {
+    $value = "a\u{0301}\u{0301}\u{0301}x\u{0301}\u{0301}a";
+    expect(str_position($value, 'a'))->toBe(2)
+        ->and(str_position($value, "\u{0301}"))->toBeNull()
+        ->and(str_position("a\u{0301}x\u{0301}xa", 'xa'))->toBe(2)
+        ->and(str_position("a\u{0301}ba\u{0301}ab", 'ab'))->toBe(3);
+});

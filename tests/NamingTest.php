@@ -91,3 +91,21 @@ it('handles long combining-mark sequences without changing their order', functio
         ->and(str_name_words('AB' . $marks . 'c'))->toBe(['A', 'B' . $marks . 'c'])
         ->and(str_name_words('a' . $marks . 'b'))->toBe(['a' . $marks . 'b']);
 });
+
+it('rejects malformed or NUL-containing ICU transform identifiers before ICU parsing', function (): void {
+    expect(fn() => new IcuTransliterator("Latin-ASCII\0Any-Latin"))
+        ->toThrow(InvalidArgumentException::class, 'Transform identifier must not contain NUL.')
+        ->and(fn() => new IcuTransliterator("\xFF"))
+        ->toThrow(InvalidArgumentException::class, 'Expected valid UTF-8.');
+});
+
+it('reports a genuine slug processing failure when PCRE refuses a match', function (): void {
+    $slugger = new Slugger(new IcuTransliterator('Latin-ASCII'));
+    $old = ini_get('pcre.backtrack_limit');
+    try {
+        ini_set('pcre.backtrack_limit', '0');
+        expect(fn() => $slugger->slug('a -- b'))->toThrow(RuntimeException::class, 'Unable to build slug.');
+    } finally {
+        ini_set('pcre.backtrack_limit', (string) $old);
+    }
+});

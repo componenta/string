@@ -28,3 +28,5 @@ jobs:
         run: |
           curl --fail --silent --show-error --location --retry 3 "https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt" -o "$RUNNER_TEMP/unicode/CaseFolding.txt"
           composer casefold -- "$RUNNER_TEMP/unicode/CaseFolding.txt"
+      - name: Verify UTF-16 and UTF-32 conversions against code-unit oracle
+        run: php tools/check-transcoding.php

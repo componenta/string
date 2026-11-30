@@ -216,3 +216,40 @@ it('reports a real PCRE split error when name segmentation exhausts the configur
         ini_set('pcre.backtrack_limit', (string) $old);
     }
 });
+
+it('does not depend on PCRE limits when checking encoding and locale identifiers', function (): void {
+    $old = ini_get('pcre.backtrack_limit');
+    try {
+        ini_set('pcre.backtrack_limit', '0');
+        expect(str_convert_encoding('é', 'UTF-8', 'ISO-8859-1'))->toBe("\xE9")
+            ->and(str_words('one two', 'en-US'))->toBe(['one', 'two'])
+            ->and(str_truncate_words('one two', 1, locale: 'en-US'))->toBe('one…');
+        expect(fn() => str_convert_encoding('x', 'UTF-8//IGNORE', 'UTF-8'))
+            ->toThrow(InvalidArgumentException::class, 'Encoding names must be explicit');
+        expect(fn() => str_words('one two', "en-US\0"))
+            ->toThrow(InvalidArgumentException::class, 'Locale must be');
+        expect(fn() => str_mask('secret', mask: '*'))
+            ->toThrow(RuntimeException::class, 'Unable to validate mask: Backtrack limit exhausted');
+    } finally {
+        ini_set('pcre.backtrack_limit', (string) $old);
+    }
+});
+
+it('preserves binary NULs and Unicode scalar boundaries in lossless encodings', function (): void {
+    $value = "\0\x7F\u{0080}\u{07FF}\u{0800}\u{D7FF}\u{E000}\u{FFFF}\u{10000}\u{10FFFF}";
+    foreach (['UTF-8', 'UTF-16LE', 'UTF-16BE', 'UTF-32LE', 'UTF-32BE'] as $encoding) {
+        $encoded = str_convert_encoding($value, 'UTF-8', $encoding);
+        expect($encoded)->toBe(mb_convert_encoding($value, $encoding, 'UTF-8'))
+            ->and(str_convert_encoding($encoded, $encoding, 'UTF-8'))->toBe($value);
+    }
+});
+
+it('enforces explicit delimiters and default arguments for ordinary calls', function (): void {
+    expect(\Componenta\String\str_chunks('abc'))->toBe(['a', 'b', 'c'])
+        ->and(\Componenta\String\str_position('aba', 'a'))->toBe(0)
+        ->and(str_before('a:b:c', ':'))->toBe('a')
+        ->and(str_after('a:b:c', ':'))->toBe('b:c')
+        ->and(str_collapse_whitespace(" a \t b "))->toBe('a b')
+        ->and(str_mask('secret'))->toBe('******')
+        ->and(str_truncate('abcd', 2))->toBe('a…');
+});

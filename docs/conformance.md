@@ -24,3 +24,7 @@ composer casefold -- /tmp/componenta-unicode/CaseFolding.txt
 ```
 
 The runner rejects PHP versions outside the 8.5 minor series, rather than silently testing a potentially different mbstring Unicode version. Normalization conformance also checks canonical comparison for every pair in each official normalization vector.
+
+## Unicode transcoding
+
+Run `php tools/check-transcoding.php` to verify every Unicode scalar value, in bounded batches, in both directions between UTF-8 and the explicit UTF-16LE, UTF-16BE, UTF-32LE and UTF-32BE encodings. Expected UTF-16 surrogate pairs and UTF-32 code units are built directly with pack(), independently of iconv and mb_convert_encoding. This includes noncharacters and NUL, but excludes surrogate code points, which are not Unicode scalar values.

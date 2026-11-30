@@ -210,7 +210,11 @@ function str_mask(string $value, int $visiblePrefix = 0, int $visibleSuffix = 0,
     Unicode::requireValid($mask);
 
     // One non-mark, non-space, non-control code point, limiting expansion.
-    if (preg_match('/\A[\p{L}\p{N}\p{P}\p{S}]\z/u', $mask) !== 1) {
+    $validMask = preg_match('/\A[\p{L}\p{N}\p{P}\p{S}]\z/u', $mask);
+    if ($validMask === false) {
+        throw new RuntimeException('Unable to validate mask: ' . preg_last_error_msg());
+    }
+    if ($validMask !== 1) {
         throw new InvalidArgumentException('Mask must be one letter, number, punctuation mark or symbol.');
     }
 
@@ -322,8 +326,11 @@ function str_camel(string $value): string
  */
 function str_convert_encoding(string $value, string $from, string $to): string
 {
+    $alphanumeric = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    $nameCharacters = $alphanumeric . '._:-';
+
     foreach ([$from, $to] as $encoding) {
-        if (preg_match('/\A[A-Za-z0-9][A-Za-z0-9._:-]*\z/D', $encoding) !== 1) {
+        if (strspn($encoding, $alphanumeric) === 0 || strspn($encoding, $nameCharacters) !== strlen($encoding)) {
             throw new InvalidArgumentException('Encoding names must be explicit, without conversion modifiers.');
         }
     }
@@ -347,8 +354,11 @@ function str_convert_encoding(string $value, string $from, string $to): string
     // iconv reports expected conversion failures as native notices/warnings.
     // The synchronous call invokes no user callback; always restore the caller's
     // handler, including when the native operation throws.
-    set_error_handler(static function (int $severity, string $message): never {
-        throw new InvalidArgumentException('Invalid input, unsupported encoding, or unrepresentable output.');
+    $diagnostic = false;
+    set_error_handler(static function (int $severity, string $message) use (&$diagnostic): bool {
+        $diagnostic = true;
+
+        return true;
     }, E_NOTICE | E_WARNING);
 
     try {
@@ -357,7 +367,8 @@ function str_convert_encoding(string $value, string $from, string $to): string
         restore_error_handler();
     }
 
-    if ($result === false) {
+    // Do not throw through the native call: let iconv finish its cleanup.
+    if ($result === false || $diagnostic) {
         throw new InvalidArgumentException('Invalid input, unsupported encoding, or unrepresentable output.');
     }
 

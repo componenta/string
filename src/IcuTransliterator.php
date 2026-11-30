@@ -21,6 +21,11 @@ final readonly class IcuTransliterator implements TransliteratorInterface
             throw new InvalidArgumentException('Transform identifier must not be empty.');
         }
 
+        Unicode::requireValid($id);
+        if (str_contains($id, "\0")) {
+            throw new InvalidArgumentException('Transform identifier must not contain NUL.');
+        }
+
         try {
             $this->transliterator = Transliterator::create($id)
                 ?? throw new InvalidArgumentException('Invalid ICU transform identifier.');
