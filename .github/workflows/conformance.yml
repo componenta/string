@@ -30,3 +30,5 @@ jobs:
           composer casefold -- "$RUNNER_TEMP/unicode/CaseFolding.txt" "$RUNNER_TEMP/unicode/NormalizationTest.txt"
       - name: Verify UTF-16 and UTF-32 conversions against code-unit oracle
         run: php tools/check-transcoding.php
+      - name: Verify malformed Unicode input rejection
+        run: php tools/check-invalid-unicode.php

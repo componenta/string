@@ -40,3 +40,5 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 "https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt" -o .unicode-fixtures/CaseFolding.txt
           php tools/check-casefold.php .unicode-fixtures/CaseFolding.txt .unicode-fixtures/NormalizationTest.txt
       - run: php tools/check-transcoding.php
+      - name: Verify malformed Unicode input rejection
+        run: php tools/check-invalid-unicode.php

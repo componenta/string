@@ -29,7 +29,8 @@
         "coverage": "pest --coverage",
         "mutation": "bash tools/mutation.sh",
         "conformance": "php tools/check-unicode.php",
-        "casefold": "php tools/check-casefold.php"
+        "casefold": "php tools/check-casefold.php",
+        "check-invalid-unicode": "php tools/check-invalid-unicode.php"
     },
     "config": {
         "sort-packages": true,
