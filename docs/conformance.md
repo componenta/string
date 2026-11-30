@@ -35,7 +35,7 @@ The portability workflow additionally runs the ordinary suite, static analysis, 
 
 ## Search resource regressions
 
-The Pest suite includes adversarial literal-search inputs at 120,000 and 240,000 bytes for byte, code-point and grapheme searches and reverse delimiter extraction. On Linux it compares process CPU time rather than wall-clock time, with a generous absolute floor and a growth allowance of 3.4 when the input doubles. This is a coarse quadratic-regression detector, not a proof of complexity or a microbenchmark. All platforms check the exact absence result; PHPBench remains the separate measurement tool. These cases are included in mutation testing, so changes that reintroduce unbounded native searches can be detected by behavior rather than internal mocks.
+The Pest suite includes adversarial literal-search inputs at 120,000 and 240,000 bytes for byte, code-point and grapheme searches and reverse delimiter extraction, including absent complementary anchors and long matches with both anchors present but no full match. Dedicated memory-regression checks assert that absent complementary anchors avoid allocation of the large KMP table. On Linux it compares process CPU time rather than wall-clock time, with a generous absolute floor and a growth allowance of 3.4 when the input doubles. This is a coarse quadratic-regression detector, not a proof of complexity or a microbenchmark. All platforms check the exact absence result; PHPBench remains the separate measurement tool. These cases are included in mutation testing, so changes that reintroduce unbounded native searches can be detected by behavior rather than internal mocks.
 
 ## Malformed Unicode inputs
 

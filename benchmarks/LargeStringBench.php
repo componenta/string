@@ -24,6 +24,8 @@ final class LargeStringBench
     private string $longNeedle;
     private string $repeatedAscii;
     private string $missingLongNeedle;
+    private string $missingLongPrefix;
+    private string $falseComplementaryAnchors;
 
     public function prepare(): void
     {
@@ -34,6 +36,8 @@ final class LargeStringBench
         $this->longNeedle = str_repeat("a\u{0301}", 16000) . 'a';
         $this->repeatedAscii = str_repeat('a', 64000);
         $this->missingLongNeedle = str_repeat('a', 32000) . 'b';
+        $this->missingLongPrefix = 'b' . str_repeat('a', 32000);
+        $this->falseComplementaryAnchors = str_repeat('a', 16000) . 'b' . str_repeat('a', 16000);
     }
 
     public function benchAsciiLateMatch(): void
@@ -79,6 +83,16 @@ final class LargeStringBench
     public function benchLongMissingLastDelimiter(): void
     {
         str_before($this->repeatedAscii, $this->missingLongNeedle, last: true);
+    }
+
+    public function benchLongMissingLastPrefix(): void
+    {
+        str_before($this->repeatedAscii, $this->missingLongPrefix, last: true);
+    }
+
+    public function benchLongFalseComplementaryAnchors(): void
+    {
+        str_position($this->repeatedAscii, $this->falseComplementaryAnchors, unit: LengthUnit::Byte);
     }
 
     public function benchTruncateLarge(): void

@@ -21,7 +21,9 @@ it('keeps adversarial literal search growth below quadratic', function (string $
         $value = str_repeat('a', $size);
         $needle = str_repeat('a', intdiv($size, 2)) . 'b';
 
-        if ($scenario === 'last with false suffix anchor') {
+        if ($scenario === 'last with absent prefix anchor') {
+            $needle = 'b' . str_repeat('a', intdiv($size, 2));
+        } elseif ($scenario === 'first with false complementary anchors' || $scenario === 'last with false suffix anchor') {
             $needle = str_repeat('a', intdiv($size, 4)) . 'b' . str_repeat('a', intdiv($size, 4));
         } elseif ($scenario === 'grapheme partial matches') {
             $cluster = "a\u{0301}";
@@ -31,9 +33,9 @@ it('keeps adversarial literal search growth below quadratic', function (string $
 
         $start = PHP_OS_FAMILY === 'Linux' ? $cpuTime() : 0.0;
         $actual = match ($scenario) {
-            'first byte match' => str_position($value, $needle, unit: LengthUnit::Byte),
+            'first byte match', 'first with false complementary anchors' => str_position($value, $needle, unit: LengthUnit::Byte),
             'first code-point match' => str_position($value, $needle, unit: LengthUnit::CodePoint),
-            'last with absent suffix anchor', 'last with false suffix anchor' => str_before($value, $needle, last: true),
+            'last with absent suffix anchor', 'last with absent prefix anchor', 'last with false suffix anchor' => str_before($value, $needle, last: true),
             'grapheme partial matches' => str_position($value, $needle),
             default => throw new LogicException('Unknown complexity scenario.'),
         };
@@ -54,8 +56,10 @@ it('keeps adversarial literal search growth below quadratic', function (string $
     }
 })->with([
     'first byte match',
+    'first with false complementary anchors',
     'first code-point match',
     'last with absent suffix anchor',
+    'last with absent prefix anchor',
     'last with false suffix anchor',
     'grapheme partial matches',
 ]);

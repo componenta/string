@@ -76,3 +76,53 @@ it('keeps the correct last occurrence at zero or one after rejecting a later suf
         ->and(LiteralSearch::last($needle, $needle))->toBe(0)
         ->and(LiteralSearch::first($needle, $needle))->toBe(0);
 });
+
+it('uses complementary anchors only within eligible matching ranges', function (): void {
+    $left = str_repeat('a', 64);
+    $right = str_repeat('b', 64);
+    $needle = $left . 'X' . $right;
+    $falsePrefix = $left . 'Y' . $right;
+    $falseSuffix = $left . 'Z' . $right;
+
+    // A suffix strictly before the first possible full candidate is not
+    // sufficient, and a prefix at the rejected last candidate is not a match.
+    expect(LiteralSearch::first($right . $left . str_repeat('z', 80), $needle))->toBeFalse()
+        ->and(LiteralSearch::last(str_repeat('z', 80) . $right . $left, $needle))->toBeFalse()
+        ->and(LiteralSearch::last($falseSuffix, $needle))->toBeFalse()
+        ->and(LiteralSearch::first($falsePrefix, $needle))->toBeFalse();
+
+    $value = $right . $falsePrefix . '!' . $needle . '!' . $falseSuffix . $left;
+    $position = strlen($right . $falsePrefix . '!');
+    expect(LiteralSearch::first($value, $needle))->toBe($position)
+        ->and(LiteralSearch::last($value, $needle))->toBe($position)
+        ->and(LiteralSearch::first($value, $needle, $position))->toBe($position)
+        ->and(LiteralSearch::first($value, $needle, $position + 1))->toBeFalse();
+
+    // The full match starts exactly one byte after the rejected prefix,
+    // or exactly one byte before the rejected suffix.
+    expect(LiteralSearch::first('a' . $left . 'b', $left . 'b'))->toBe(1)
+        ->and(LiteralSearch::last('b' . $right . 'b', 'b' . $right))->toBe(0);
+});
+
+it('avoids building a long prefix table when an eligible complementary anchor is absent', function (): void {
+    $value = str_repeat('a', 256_000);
+    $first = str_repeat('a', 128_000) . 'b';
+    $last = 'b' . str_repeat('a', 128_000);
+    // Warm up the class and measuring functions before resetting the peak.
+    expect(LiteralSearch::first('a', 'a'))->toBe(0)
+        ->and(LiteralSearch::last('a', 'a'))->toBe(0);
+
+    foreach ([
+        static fn(): int|false => LiteralSearch::first($value, $first),
+        static fn(): int|false => LiteralSearch::last($value, $last),
+    ] as $search) {
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $result = $search();
+        $allocated = memory_get_peak_usage() - $before;
+        expect($result)->toBeFalse()
+            // Generous allowance for VM/coverage bookkeeping, but far
+            // below the 512,004-byte KMP table for this needle.
+            ->and($allocated)->toBeLessThan(256_000);
+    }
+});
