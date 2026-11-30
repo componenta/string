@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+use Componenta\String\LengthUnit;
+use function Componenta\String\str_after;
+use function Componenta\String\str_before;
+use function Componenta\String\str_between;
+use function Componenta\String\str_collapse_whitespace;
+use function Componenta\String\str_convert_encoding;
+use function Componenta\String\str_length;
+use function Componenta\String\str_lines;
+use function Componenta\String\str_mask;
+use function Componenta\String\str_normalize_line_endings;
+use function Componenta\String\str_truncate;
+use function Componenta\String\str_truncate_words;
+use function Componenta\String\str_words;
+
+it('extracts literal delimiters without confusing absence and empty results', function (): void {
+    expect(str_before('a:b:c', ':'))->toBe('a')
+        ->and(str_before('a:b:c', ':', last: true))->toBe('a:b')
+        ->and(str_after('a:b:c', ':'))->toBe('b:c')
+        ->and(str_after('a:b:c', ':', last: true))->toBe('c')
+        ->and(str_before(':a', ':'))->toBe('')
+        ->and(str_after('a:', ':'))->toBe('')
+        ->and(str_before('abc', ':'))->toBeNull()
+        ->and(str_after('abc', ':'))->toBeNull()
+        ->and(str_between(']x[a]b[c]', '[', ']'))->toBe('a')
+        ->and(str_between('a[]b', '[', ']'))->toBe('')
+        ->and(str_between('x[a', '[', ']'))->toBeNull()
+        ->and(str_between('a]', '[', ']'))->toBeNull()
+        ->and(str_between('::', ':', ':'))->toBe('')
+        ->and(str_after("\xFF\0x", "\0"))->toBe('x');
+    expect(fn() => str_before('a', ''))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => str_after('a', ''))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => str_between('a', '', ']'))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => str_between('a', '[', ''))->toThrow(InvalidArgumentException::class);
+});
+
+it('normalizes only Unicode whitespace and hard line breaks', function (): void {
+    $value = "\t\u{00A0}a\u{2003}\u{0085}b\r\n\u{2028}c\u{3000}";
+    expect(str_collapse_whitespace($value))->toBe('a b c')
+        ->and(str_collapse_whitespace($value, false))->toBe(' a b c ')
+        ->and(str_collapse_whitespace("a\u{200B}b\u{FEFF}"))->toBe("a\u{200B}b\u{FEFF}")
+        ->and(str_collapse_whitespace("\t \n"))->toBe('')
+        ->and(str_normalize_line_endings("a\r\nb\rc\vd\fe\u{0085}f\u{2028}g\u{2029}h"))->toBe("a\nb\nc\nd\ne\nf\ng\nh")
+        ->and(str_lines("a\r\n\r\nb\n"))->toBe(['a', '', 'b', ''])
+        ->and(str_lines(''))->toBe(['']);
+    expect(fn() => str_collapse_whitespace("\xFF"))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => str_lines("\xFF"))->toThrow(InvalidArgumentException::class);
+});
+
+it('truncates using a total budget including the suffix', function (): void {
+    expect(str_truncate("a👩🏽‍💻e\u{0301}z", 3))->toBe('a👩🏽‍💻…')
+        ->and(str_truncate("a👩🏽‍💻e\u{0301}z", 2, ''))->toBe('a👩🏽‍💻')
+        ->and(str_truncate('abc', 3))->toBe('abc')
+        ->and(str_truncate('abc', 0))->toBe('')
+        ->and(str_truncate('abcd', 1, '...'))->toBe('.')
+        ->and(str_truncate('abcd', 2, '..'))->toBe('..')
+        ->and(str_truncate("éé", 2, '', LengthUnit::Byte))->toBe('é')
+        ->and(str_truncate("éé", 1, '', LengthUnit::Byte))->toBe("\xC3")
+        ->and(str_truncate("e\u{0301}z", 2, '', LengthUnit::CodePoint))->toBe("e\u{0301}");
+    expect(fn() => str_truncate('a', -1))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => str_truncate('a', 10, "\xFF"))->toThrow(InvalidArgumentException::class);
+});
+
+it('does not exceed the truncation budget on diverse boundaries', function (): void {
+    foreach (['🇸🇪🇷🇺🇦', "a\r\nb", "e\u{0301}👨‍👩‍👧‍👦z", 'abcdef'] as $value) {
+        foreach (LengthUnit::cases() as $unit) {
+            foreach (['', '…', '🇸', "\u{0301}", "\n", 'abc'] as $suffix) {
+                for ($limit = 0; $limit <= 5; ++$limit) {
+                    expect(str_length(str_truncate($value, $limit, $suffix, $unit), $unit))->toBeLessThanOrEqual($limit);
+                }
+            }
+        }
+    }
+});
+
+it('masks by grapheme and never reveals all through overlapping visible ranges', function (): void {
+    expect(str_mask('abcdef', 2, 2))->toBe('ab**ef')
+        ->and(str_mask('abc', 2, 2))->toBe('***')
+        ->and(str_mask('abc', PHP_INT_MAX, PHP_INT_MAX))->toBe('***')
+        ->and(str_mask("e\u{0301}👩🏽‍💻z", 1, 1, '•'))->toBe("e\u{0301}•z")
+        ->and(str_mask('abc'))->toBe('***')
+        ->and(str_mask(''))->toBe('')
+        ->and(str_mask('abc', 0, 1))->toBe('**c');
+    foreach (['', 'ab', "\u{0301}", ' ', "\0", "\xFF"] as $invalid) {
+        expect(fn() => str_mask('abc', mask: $invalid))->toThrow(InvalidArgumentException::class);
+    }
+    expect(fn() => str_mask('abc', -1))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => str_mask('abc', 0, -1))->toThrow(InvalidArgumentException::class);
+});
+
+it('segments words with ICU and preserves original prefix bytes', function (): void {
+    expect(str_words("Hello, мир! 42."))->toBe(['Hello', 'мир', '42'])
+        ->and(str_words('! 👋 ?'))->toBe([])
+        ->and(str_words(''))->toBe([])
+        ->and(str_truncate_words('  Hello,  мир! 42.', 2))->toBe('  Hello,  мир…')
+        ->and(str_truncate_words('  Hello,  мир!', 2))->toBe('  Hello,  мир!')
+        ->and(str_truncate_words('Hello', 0))->toBe('…')
+        ->and(str_truncate_words('!!!', 0))->toBe('!!!')
+        ->and(str_truncate_words('', 0))->toBe('');
+    expect(fn() => str_words('a', ''))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => str_words("\xFF"))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => str_truncate_words('a', -1))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => str_truncate_words('a', 1, "\xFF"))->toThrow(InvalidArgumentException::class);
+});
+
+it('converts encodings without silently discarding data', function (): void {
+    expect(str_convert_encoding("\xE9", 'ISO-8859-1', 'UTF-8'))->toBe('é')
+        ->and(str_convert_encoding('é', 'UTF-8', 'ISO-8859-1'))->toBe("\xE9")
+        ->and(str_convert_encoding('', 'UTF-8', 'UTF-8'))->toBe('');
+    expect(fn() => str_convert_encoding('é', 'UTF-8', 'ASCII'))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => str_convert_encoding("\xFF", 'UTF-8', 'UTF-8'))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => str_convert_encoding('é', 'UTF-8', 'ASCII//IGNORE'))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => str_convert_encoding('é', '', 'UTF-8'))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => str_convert_encoding('a', 'NONEXISTENT-ENCODING', 'UTF-8'))->toThrow(InvalidArgumentException::class);
+});

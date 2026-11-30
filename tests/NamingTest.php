@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+use Componenta\String\IcuTransliterator;
+use Componenta\String\Slugger;
+use Componenta\String\SluggerInterface;
+use Componenta\String\TransliteratorInterface;
+use function Componenta\String\str_camel;
+use function Componenta\String\str_kebab;
+use function Componenta\String\str_name_words;
+use function Componenta\String\str_pascal;
+use function Componenta\String\str_snake;
+
+it('converts names with documented acronym and digit boundaries', function (): void {
+    expect(str_name_words('XMLHttpRequest2FA'))->toBe(['XML', 'Http', 'Request2', 'FA'])
+        ->and(str_snake('XMLHttpRequest2FA'))->toBe('xml_http_request2_fa')
+        ->and(str_kebab('XMLHttpRequest2FA'))->toBe('xml-http-request2-fa')
+        ->and(str_pascal('XMLHttpRequest2FA'))->toBe('XmlHttpRequest2Fa')
+        ->and(str_camel('XMLHttpRequest2FA'))->toBe('xmlHttpRequest2Fa')
+        ->and(str_snake('  ПриветМир---École  '))->toBe('привет_мир_école')
+        ->and(str_snake("Cafe\u{0301}Name"))->toBe('café_name')
+        ->and(str_camel('2FA'))->toBe('2Fa')
+        ->and(str_pascal(''))->toBe('')
+        ->and(str_camel('___'))->toBe('')
+        ->and(str_snake('你好世界'))->toBe('你好世界');
+    expect(fn() => str_snake("\xFF"))->toThrow(InvalidArgumentException::class);
+});
+
+it('transliterates with explicit ICU transforms', function (): void {
+    $transliterator = new IcuTransliterator('Latin-ASCII');
+    expect($transliterator)->toBeInstanceOf(TransliteratorInterface::class)
+        ->and($transliterator->transliterate('Crème brûlée'))->toBe('Creme brulee')
+        ->and($transliterator->transliterate(''))->toBe('');
+    expect(fn() => $transliterator->transliterate("\xFF"))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => new IcuTransliterator(''))->toThrow(InvalidArgumentException::class);
+});
+
+it('produces ASCII slugs without implying uniqueness or reversibility', function (): void {
+    $slugger = new Slugger();
+    expect($slugger)->toBeInstanceOf(SluggerInterface::class)
+        ->and($slugger->slug('  Crème brûlée! 42  '))->toBe('creme-brulee-42')
+        ->and($slugger->slug('Hello---World'))->toBe('hello-world')
+        ->and($slugger->slug('👋!?'))->toBe('')
+        ->and($slugger->slug(''))->toBe('')
+        ->and($slugger->slug($slugger->slug('Привет мир')))->toBe($slugger->slug('Привет мир'))
+        ->and((new Slugger(separator: '_'))->slug('a b'))->toBe('a_b');
+    expect(fn() => new Slugger(separator: '/'))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => $slugger->slug("\xFF"))->toThrow(InvalidArgumentException::class);
+});
+
+it('allows replaceable transliteration and rejects malformed backend output', function (): void {
+    $transliterator = new class implements TransliteratorInterface {
+        public function transliterate(string $value): string
+        {
+            return $value === 'é' ? 'CUSTOM 42' : 'unexpected';
+        }
+    };
+    expect((new Slugger($transliterator))->slug("e\u{0301}"))->toBe('custom-42');
+
+    $broken = new class implements TransliteratorInterface {
+        public function transliterate(string $value): string
+        {
+            return "\xFF";
+        }
+    };
+    expect(fn() => (new Slugger($broken))->slug('a'))->toThrow(RuntimeException::class);
+});
