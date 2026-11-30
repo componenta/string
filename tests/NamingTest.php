@@ -135,6 +135,7 @@ it('keeps transliterator argument and processing errors independent of intl diag
     };
 
     $configure((string) E_WARNING);
+    $reporting = error_reporting(0);
     set_error_handler($handler);
 
     try {
@@ -149,18 +150,27 @@ it('keeps transliterator argument and processing errors independent of intl diag
                 ->and(ini_get('intl.error_level'))->toBe((string) E_WARNING)
                 ->and(ini_get('intl.use_exceptions'))->toBe($setting);
 
+            error_clear_last();
             $decoder = new IcuTransliterator('Hex-Any/Java');
             expect($decoder->transliterate('\u0041'))->toBe('A')
-                ->and(get_error_handler())->toBe($handler)
-                ->and(fn() => $decoder->transliterate('\uD800'))
-                ->toThrow(RuntimeException::class, 'ICU transliteration failed.')
-                ->and(get_error_handler())->toBe($handler)
+                ->and(get_error_handler())->toBe($handler);
+            try {
+                $decoder->transliterate('\uD800');
+                throw new LogicException('Expected ICU to reject an unpaired surrogate.');
+            } catch (RuntimeException $exception) {
+                $lastError = error_get_last();
+                expect($exception->getMessage())->toBe('ICU transliteration failed.')
+                    ->and($lastError)->toBeNull();
+            }
+            expect(get_error_handler())->toBe($handler)
                 ->and($decoder->transliterate('\uD83D\uDE00'))->toBe('😀')
                 ->and(ini_get('intl.error_level'))->toBe((string) E_WARNING)
                 ->and(ini_get('intl.use_exceptions'))->toBe($setting);
         }
     } finally {
         restore_error_handler();
+        error_clear_last();
+        error_reporting($reporting);
         $configure((string) $oldLevel);
         ini_set('intl.use_exceptions', (string) $oldExceptions);
     }

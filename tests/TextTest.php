@@ -171,17 +171,35 @@ it('distinguishes invalid encoding names from native conversion failures', funct
         ->and(str_convert_encoding('x', 'UTF-8', 'UTF-16LE'))->toBe("x\0");
 });
 
-it('does not emit native conversion diagnostics to application output', function (): void {
+it('does not emit native conversion diagnostics or leave a PHP last error', function (): void {
     $display = ini_get('display_errors');
     $log = ini_get('log_errors');
+    $reporting = error_reporting();
     ini_set('display_errors', '1');
     ini_set('log_errors', '0');
     ob_start();
 
     try {
-        expect(fn() => str_convert_encoding('é', 'UTF-8', 'ASCII'))->toThrow(InvalidArgumentException::class);
-        expect(ob_get_contents())->toBe('');
+        foreach ([E_ALL, 0] as $level) {
+            error_reporting($level);
+            error_clear_last();
+            try {
+                str_convert_encoding('é', 'UTF-8', 'ASCII');
+                throw new LogicException('Expected an unrepresentable character to be rejected.');
+            } catch (InvalidArgumentException $exception) {
+                // Capture before performing any assertion or subsequent native
+                // operation. A handler that returns false can set this even
+                // when reporting is disabled and no text appears in output.
+                $lastError = error_get_last();
+                $output = ob_get_contents();
+                expect($exception->getMessage())->not->toBe('')
+                    ->and($lastError)->toBeNull()
+                    ->and($output)->toBe('');
+            }
+        }
     } finally {
+        error_clear_last();
+        error_reporting($reporting);
         ob_end_clean();
         ini_set('display_errors', (string) $display);
         ini_set('log_errors', (string) $log);
