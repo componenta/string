@@ -26,4 +26,17 @@ jobs:
       - run: composer install --prefer-dist --no-interaction
       - run: composer analyse
       - run: composer test
+      - name: Verify version-matched Unicode normalization and grapheme boundaries
+        shell: bash
+        run: |
+          version=$(php -r 'echo implode(".", array_slice(IntlChar::getUnicodeVersion(), 0, 3));')
+          mkdir -p .unicode-fixtures
+          curl --fail --silent --show-error --location --retry 3 "https://www.unicode.org/Public/$version/ucd/NormalizationTest.txt" -o .unicode-fixtures/NormalizationTest.txt
+          curl --fail --silent --show-error --location --retry 3 "https://www.unicode.org/Public/$version/ucd/auxiliary/GraphemeBreakTest.txt" -o .unicode-fixtures/GraphemeBreakTest.txt
+          php tools/check-unicode.php .unicode-fixtures/NormalizationTest.txt .unicode-fixtures/GraphemeBreakTest.txt
+      - name: Verify PHP 8.5 full case folding
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --location --retry 3 "https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt" -o .unicode-fixtures/CaseFolding.txt
+          php tools/check-casefold.php .unicode-fixtures/CaseFolding.txt
       - run: php tools/check-transcoding.php
