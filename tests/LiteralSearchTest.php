@@ -101,7 +101,7 @@ it('uses complementary anchors only within eligible matching ranges', function (
     // The full match starts exactly one byte after the rejected prefix,
     // or exactly one byte before the rejected suffix.
     expect(LiteralSearch::first('a' . $left . 'b', $left . 'b'))->toBe(1)
-        ->and(LiteralSearch::last('b' . $right . 'b', 'b' . $right))->toBe(0);
+        ->and(LiteralSearch::last('a' . $right . 'b', 'a' . $right))->toBe(0);
 });
 
 it('avoids building a long prefix table when an eligible complementary anchor is absent', function (): void {
