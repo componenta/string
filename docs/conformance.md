@@ -44,3 +44,5 @@ Run `php tools/check-invalid-unicode.php` to compare UTF-8 validation and identi
 ## Legacy single-byte encodings
 
 The ordinary test suite also checks every defined byte in ASCII, ISO-8859-1, Windows-1251, Windows-1252 and KOI8-R against fixed Unicode mappings, cross-checked independently with Python's standard codecs. It covers both conversion directions, complete payloads with NUL, identity conversions, unrepresentable ASCII output and cross-encoding Cyrillic/Latin examples. Undefined Windows code-page positions remain platform-dependent; they are not asserted to have a universal mapping.
+
+The cursor tests also enforce the documented compact prefix-table memory bound on a long adversarial scan and ensure that an impossible remaining range never allocates that table. They measure peak PHP heap use after creating the inputs and warming the class, with allowance for VM and coverage overhead; these are resource-regression tests, not assertions about exact allocator internals.

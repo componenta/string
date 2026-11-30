@@ -106,3 +106,37 @@ it('starts at the specified byte offset without matching an earlier prefix', fun
         expect($cursor->findAtOrAfter($offset))->toBe(strpos($value, $needle, $offset));
     }
 });
+
+it('does not allocate the prefix table when the remaining range is shorter than the needle', function (): void {
+    $value = str_repeat('a', 512_000);
+    $needle = str_repeat('a', 256_000);
+    $offset = strlen($value) - strlen($needle) + 1;
+
+    // Warm up the class and measuring functions. Measure only the search,
+    // not the test assertions, input allocation, or autoloading.
+    expect((new LiteralMatchCursor('abab', 'ab', 0))->findAtOrAfter(0))->toBe(0);
+    memory_reset_peak_usage();
+    $before = memory_get_usage();
+    $result = (new LiteralMatchCursor($value, $needle, $offset))->findAtOrAfter($offset);
+    $allocated = memory_get_peak_usage() - $before;
+
+    expect($result)->toBeFalse()
+        // The rejected range must not incur an approximately 1 MB table.
+        ->and($allocated)->toBeLessThan(128_000);
+});
+
+it('keeps the prefix table compact during an adversarial full scan', function (): void {
+    $value = str_repeat('a', 512_000);
+    $needle = str_repeat('a', 128_000) . 'b' . str_repeat('a', 128_000);
+
+    expect((new LiteralMatchCursor('abab', 'ab', 0))->findAtOrAfter(0))->toBe(0);
+    memory_reset_peak_usage();
+    $before = memory_get_usage();
+    $result = (new LiteralMatchCursor($value, $needle, 0))->findAtOrAfter(0);
+    $allocated = memory_get_peak_usage() - $before;
+
+    expect($result)->toBeFalse()
+        // Four bytes per needle byte, plus generous VM/coverage bookkeeping.
+        // An additional byte for each entry would exceed this budget.
+        ->and($allocated)->toBeLessThan(4 * strlen($needle) + 128_000);
+});
