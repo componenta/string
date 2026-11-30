@@ -290,3 +290,15 @@ it('preserves long literal matches and offsets in every public length unit', fun
             ->and(str_position('é', $needle, unit: $unit))->toBeNull();
     }
 });
+
+it('honors code-point offsets even when the initial grapheme is not a single code point', function (): void {
+    foreach (['é', str_repeat('é', 40) . 'b'] as $needle) {
+        expect(str_position($needle, $needle, 0, LengthUnit::CodePoint))->toBe(0)
+            ->and(str_position('x' . $needle, $needle, 1, LengthUnit::CodePoint))->toBe(1)
+            ->and(str_position($needle . 'x', $needle, 1, LengthUnit::CodePoint))->toBeNull()
+            ->and(str_position("e\u{0301}" . $needle, $needle, 0, LengthUnit::CodePoint))->toBe(2)
+            ->and(str_position("e\u{0301}" . $needle, $needle, 2, LengthUnit::CodePoint))->toBe(2)
+            ->and(str_position("e\u{0301}" . $needle, $needle, 0, LengthUnit::Grapheme))->toBe(1)
+            ->and(str_position("👩🏽‍💻" . $needle, $needle, 4, LengthUnit::CodePoint))->toBe(4);
+    }
+});

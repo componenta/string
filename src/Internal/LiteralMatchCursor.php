@@ -45,8 +45,8 @@ final class LiteralMatchCursor
         // A compact uint32 prefix table avoids one PHP zval per needle byte.
         // ICU uses signed 32-bit boundary indexes; reject an unrepresentable
         // table before multiplying its length, including on 32-bit PHP.
-        if ($length > 0x7FFFFFFF || $length > intdiv(PHP_INT_MAX, 4)) {
-            throw new RuntimeException('Needle is too large for linear grapheme search.');
+        if ($length > min(0x7FFFFFFF, intdiv(PHP_INT_MAX, 4))) {
+            throw new RuntimeException('Needle is too large for linear literal search.');
         }
 
         $table = str_repeat("\0", $length * 4);

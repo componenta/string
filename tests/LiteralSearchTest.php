@@ -57,3 +57,22 @@ it('agrees with native search for deterministic binary patterns and all valid of
 
     expect($checks)->toBeGreaterThan(10000);
 });
+
+it('does not skip a complete match immediately after a rejected anchor', function (): void {
+    $needle = str_repeat('a', 64) . 'b';
+    $value = 'a' . $needle;
+    expect(LiteralSearch::first($value, $needle))->toBe(1)
+        ->and(LiteralSearch::first($value, $needle, 1))->toBe(1)
+        ->and(LiteralSearch::last($needle, $needle))->toBe(0);
+});
+
+it('keeps the correct last occurrence at zero or one after rejecting a later suffix', function (): void {
+    $needle = str_repeat('a', 65);
+    $tail = 'b' . str_repeat('a', 64);
+
+    expect(LiteralSearch::last($needle . $tail, $needle))->toBe(0)
+        ->and(LiteralSearch::last('a' . $needle . $tail, $needle))->toBe(1)
+        ->and(LiteralSearch::last($tail, $needle))->toBeFalse()
+        ->and(LiteralSearch::last($needle, $needle))->toBe(0)
+        ->and(LiteralSearch::first($needle, $needle))->toBe(0);
+});
