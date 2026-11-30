@@ -44,7 +44,13 @@ it('rejects invalid UTF-8 before all Unicode operations', function (string $valu
             ->and(fn() => str_position($value, '', unit: $unit))->toThrow(InvalidArgumentException::class)
             ->and(fn() => str_position('', $value, unit: $unit))->toThrow(InvalidArgumentException::class);
     }
-})->with(["\xFF", "\xC0\xAF", "\xED\xA0\x80", "\xF4\x90\x80\x80", "\xE2\x82"]);
+})->with([
+    'invalid leading byte' => "\xFF",
+    'overlong' => "\xC0\xAF",
+    'surrogate' => "\xED\xA0\x80",
+    'above Unicode maximum' => "\xF4\x90\x80\x80",
+    'truncated sequence' => "\xE2\x82",
+]);
 
 it('round trips chunks and slices by all units', function (string $value, int $bytes, int $points, int $graphemes): void {
     foreach (LengthUnit::cases() as $unit) {
@@ -95,6 +101,7 @@ it('distinguishes zero, missing, empty needle and offset limits', function (): v
         expect(str_position('abcabc', 'abc', unit: $unit))->toBe(0)
             ->and(str_position('abcabc', 'abc', 1, $unit))->toBe(3)
             ->and(str_position('abcabc', 'abc', 4, $unit))->toBeNull()
+            ->and(str_position('abc', 'a', 3, $unit))->toBeNull()
             ->and(str_position('abc', '', 3, $unit))->toBe(3)
             ->and(str_position('abc', '', 4, $unit))->toBeNull()
             ->and(str_position('', '', unit: $unit))->toBe(0)
@@ -108,4 +115,27 @@ it('rejects negative ranges and nonpositive chunks', function (): void {
         ->and(fn() => str_slice('a', 0, -1))->toThrow(InvalidArgumentException::class)
         ->and(fn() => str_chunks('a', 0))->toThrow(InvalidArgumentException::class)
         ->and(fn() => str_position('a', 'a', -1))->toThrow(InvalidArgumentException::class);
+});
+
+it('does not depend on default mbstring encoding or locale for unit operations', function (): void {
+    $oldEncoding = mb_internal_encoding();
+    $oldLocale = Locale::getDefault();
+
+    try {
+        mb_internal_encoding('ISO-8859-1');
+        foreach (['tr_TR', 'th_TH', 'en_US'] as $locale) {
+            Locale::setDefault($locale);
+            $value = "e\u{0301}👩🏽‍💻\r\n";
+            expect(str_length($value))->toBe(3)
+                ->and(str_length($value, LengthUnit::CodePoint))->toBe(8)
+                ->and(str_chunks($value))->toBe(["e\u{0301}", '👩🏽‍💻', "\r\n"])
+                ->and(str_slice($value, 1, 1))->toBe('👩🏽‍💻')
+                ->and(str_position($value, '👩🏽‍💻'))->toBe(1)
+                ->and(Locale::getDefault())->toBe($locale)
+                ->and(mb_internal_encoding())->toBe('ISO-8859-1');
+        }
+    } finally {
+        Locale::setDefault($oldLocale);
+        mb_internal_encoding($oldEncoding);
+    }
 });

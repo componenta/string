@@ -1,0 +1,26 @@
+name: Unicode conformance
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: intl, mbstring, iconv, dom, xml, xmlwriter, simplexml, ctype
+          coverage: none
+          tools: composer:v2
+      - run: composer install --prefer-dist --no-interaction
+      - name: Fetch and verify version-matched Unicode test data
+        run: |
+          version=$(php -r 'echo implode(".", array_slice(IntlChar::getUnicodeVersion(), 0, 3));')
+          mkdir -p "$RUNNER_TEMP/unicode"
+          curl --fail --silent --show-error --location --retry 3 "https://www.unicode.org/Public/$version/ucd/NormalizationTest.txt" -o "$RUNNER_TEMP/unicode/NormalizationTest.txt"
+          curl --fail --silent --show-error --location --retry 3 "https://www.unicode.org/Public/$version/ucd/auxiliary/GraphemeBreakTest.txt" -o "$RUNNER_TEMP/unicode/GraphemeBreakTest.txt"
+          composer conformance -- "$RUNNER_TEMP/unicode/NormalizationTest.txt" "$RUNNER_TEMP/unicode/GraphemeBreakTest.txt"

@@ -6,6 +6,7 @@ namespace Componenta\String;
 
 use Componenta\String\Internal\Unicode;
 use InvalidArgumentException;
+use IntlException;
 use RuntimeException;
 use Transliterator;
 
@@ -20,14 +21,22 @@ final readonly class IcuTransliterator implements TransliteratorInterface
             throw new InvalidArgumentException('Transform identifier must not be empty.');
         }
 
-        $this->transliterator = Transliterator::create($id)
-            ?? throw new InvalidArgumentException('Invalid ICU transform identifier.');
+        try {
+            $this->transliterator = Transliterator::create($id)
+                ?? throw new InvalidArgumentException('Invalid ICU transform identifier.');
+        } catch (IntlException $exception) {
+            throw new InvalidArgumentException('Invalid ICU transform identifier.', previous: $exception);
+        }
     }
 
     public function transliterate(string $value): string
     {
         Unicode::requireValid($value);
-        $result = $this->transliterator->transliterate($value);
+        try {
+            $result = $this->transliterator->transliterate($value);
+        } catch (IntlException $exception) {
+            throw new RuntimeException('ICU transliteration failed.', previous: $exception);
+        }
 
         if ($result === false) {
             throw new RuntimeException('ICU transliteration failed.');

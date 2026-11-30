@@ -37,8 +37,9 @@ composer test
 composer analyse
 composer coverage  # requires a coverage driver
 composer bench
+composer mutation
 ```
 
-The test suite includes binary inputs, malformed UTF-8, combining marks, emoji sequences, regional indicators, newline boundaries, case folding, naming and encoding conversion. CI targets PHP 8.5.
+The test suite includes binary inputs, malformed UTF-8, combining marks, emoji sequences, regional indicators, newline boundaries, case folding, naming and encoding conversion. CI targets PHP 8.5. Mutation testing reports all generated mutations (no covered-only filter). The [Unicode conformance runner](docs/conformance.md) checks official normalization and grapheme vectors matching the runtime ICU data version.
 
 [Русская документация](README.ru.md) · [API](docs/api.md)

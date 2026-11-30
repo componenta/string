@@ -66,3 +66,16 @@ it('allows replaceable transliteration and rejects malformed backend output', fu
     };
     expect(fn() => (new Slugger($broken))->slug('a'))->toThrow(RuntimeException::class);
 });
+
+it('rejects unknown ICU transformations with and without native intl exceptions', function (): void {
+    $old = ini_get('intl.use_exceptions');
+
+    try {
+        foreach (['0', '1'] as $setting) {
+            ini_set('intl.use_exceptions', $setting);
+            expect(fn() => new IcuTransliterator('Componenta-Invalid-Transform-123'))->toThrow(InvalidArgumentException::class);
+        }
+    } finally {
+        ini_set('intl.use_exceptions', (string) $old);
+    }
+});

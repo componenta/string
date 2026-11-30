@@ -17,6 +17,8 @@ jobs:
           tools: composer:v2
       - run: composer validate --strict
       - run: composer install --prefer-dist --no-interaction
-      - run: find src tests benchmarks -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: find src tests benchmarks tools -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: composer analyse
       - run: composer coverage
+      - run: XDEBUG_MODE=off composer bench
+      - run: composer mutation

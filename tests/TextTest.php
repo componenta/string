@@ -116,3 +116,21 @@ it('converts encodings without silently discarding data', function (): void {
         ->and(fn() => str_convert_encoding('é', '', 'UTF-8'))->toThrow(InvalidArgumentException::class)
         ->and(fn() => str_convert_encoding('a', 'NONEXISTENT-ENCODING', 'UTF-8'))->toThrow(InvalidArgumentException::class);
 });
+
+it('restores the application error handler after successful and failed encoding conversion', function (): void {
+    $handler = static function (int $severity, string $message): bool {
+        throw new LogicException('Unexpected application diagnostic: ' . $message);
+    };
+
+    set_error_handler($handler);
+
+    try {
+        expect(str_convert_encoding('é', 'UTF-8', 'ISO-8859-1'))->toBe("\xE9")
+            ->and(get_error_handler())->toBe($handler);
+        expect(fn() => str_convert_encoding('é', 'UTF-8', 'ASCII'))->toThrow(InvalidArgumentException::class);
+        expect(get_error_handler())->toBe($handler);
+        expect(fn() => trigger_error('handler is active', E_USER_WARNING))->toThrow(LogicException::class);
+    } finally {
+        restore_error_handler();
+    }
+});

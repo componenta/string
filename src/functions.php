@@ -332,7 +332,19 @@ function str_convert_encoding(string $value, string $from, string $to): string
         }
     }
 
-    $result = @iconv($from, $to, $value);
+    // iconv reports expected conversion failures as native notices/warnings.
+    // The synchronous call invokes no user callback; always restore the caller's
+    // handler, including when the native operation throws.
+    set_error_handler(static function (int $severity, string $message): never {
+        throw new InvalidArgumentException('Invalid input, unsupported encoding, or unrepresentable output.');
+    }, E_NOTICE | E_WARNING);
+
+    try {
+        $result = iconv($from, $to, $value);
+    } finally {
+        restore_error_handler();
+    }
+
     if ($result === false) {
         throw new InvalidArgumentException('Invalid input, unsupported encoding, or unrepresentable output.');
     }
