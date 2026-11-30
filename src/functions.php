@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\String;
 
 use Componenta\String\Internal\Encoding;
+use Componenta\String\Internal\LiteralSearch;
 use Componenta\String\Internal\Unicode;
 use Componenta\String\Internal\Units;
 use Componenta\String\Internal\WordBoundaries;
@@ -114,7 +115,7 @@ function str_before(string $value, string $delimiter, bool $last = false): ?stri
         throw new InvalidArgumentException('Delimiter must not be empty.');
     }
 
-    $position = $last ? strrpos($value, $delimiter) : strpos($value, $delimiter);
+    $position = $last ? LiteralSearch::last($value, $delimiter) : LiteralSearch::first($value, $delimiter);
 
     return $position === false ? null : substr($value, 0, $position);
 }
@@ -126,7 +127,7 @@ function str_after(string $value, string $delimiter, bool $last = false): ?strin
         throw new InvalidArgumentException('Delimiter must not be empty.');
     }
 
-    $position = $last ? strrpos($value, $delimiter) : strpos($value, $delimiter);
+    $position = $last ? LiteralSearch::last($value, $delimiter) : LiteralSearch::first($value, $delimiter);
 
     return $position === false ? null : substr($value, $position + strlen($delimiter));
 }
@@ -138,13 +139,13 @@ function str_between(string $value, string $opening, string $closing): ?string
         throw new InvalidArgumentException('Delimiters must not be empty.');
     }
 
-    $start = strpos($value, $opening);
+    $start = LiteralSearch::first($value, $opening);
     if ($start === false) {
         return null;
     }
 
     $start += strlen($opening);
-    $end = strpos($value, $closing, $start);
+    $end = LiteralSearch::first($value, $closing, $start);
 
     return $end === false ? null : substr($value, $start, $end - $start);
 }

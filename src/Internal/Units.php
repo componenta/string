@@ -11,8 +11,6 @@ use RuntimeException;
 /** @internal Operations on previously validated strings, except in byte mode. */
 final class Units
 {
-    private const int LINEAR_SEARCH_THRESHOLD = 64;
-
     private function __construct() {}
 
     public static function length(string $value, LengthUnit $unit): int
@@ -111,7 +109,7 @@ final class Units
         }
 
         if ($unit === LengthUnit::Byte) {
-            $position = strpos($value, $needle, $offset);
+            $position = LiteralSearch::first($value, $needle, $offset);
 
             return $position === false ? null : $position;
         }
@@ -125,15 +123,24 @@ final class Units
                 return null;
             }
 
-            // mb_strpos on valid UTF-8 is exact and returns code-point offsets.
-            $position = mb_strpos($value, $needle, $offset, 'UTF-8');
+            // Keep the native code-point path for short needles. Long
+            // needles use bounded literal search; valid UTF-8 guarantees that
+            // a complete UTF-8 needle cannot start inside a code point.
+            if (strlen($needle) <= LiteralSearch::ANCHOR_SIZE) {
+                $position = mb_strpos($value, $needle, $offset, 'UTF-8');
 
-            return $position === false ? null : $position;
+                return $position === false ? null : $position;
+            }
+
+            $byteOffset = $offset === 0 ? 0 : strlen(mb_substr($value, 0, $offset, 'UTF-8'));
+            $position = LiteralSearch::first($value, $needle, $byteOffset);
+
+            return $position === false ? null : mb_strlen(substr($value, 0, $position), 'UTF-8');
         }
 
         // Every ASCII code point forms a grapheme except the CRLF pair.
         if (mb_check_encoding($value, 'ASCII') && !str_contains($value, "\r\n")) {
-            $position = strpos($value, $needle, $offset);
+            $position = LiteralSearch::first($value, $needle, $offset);
 
             return $position === false ? null : $position;
         }
@@ -141,7 +148,7 @@ final class Units
         // Offset is measured in graphemes, not bytes. A prefix ending at a
         // grapheme boundary also gives the first eligible byte offset.
         $start = $offset === 0 ? 0 : strlen(self::graphemeSlice($value, 0, $offset));
-        $candidate = strpos($value, $needle, $start);
+        $candidate = LiteralSearch::first($value, $needle, $start);
         if ($candidate === false) {
             return null;
         }
@@ -168,7 +175,7 @@ final class Units
         $needleBytes = strlen($needle);
         // The native path stays allocation-free for short needles. Long
         // repeated partial matches share one KMP prefix table and scan.
-        $find = $needleBytes < self::LINEAR_SEARCH_THRESHOLD
+        $find = $needleBytes <= LiteralSearch::ANCHOR_SIZE
             ? static fn(int $from): int|false => strpos($value, $needle, $from)
             : (new LiteralMatchCursor($value, $needle, $offset))->findAtOrAfter(...);
 

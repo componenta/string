@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+use Componenta\String\Internal\LiteralSearch;
+
+it('handles both short and long anchors and preserves first and last overlaps', function (): void {
+    foreach ([1, 2, 63, 64, 65, 66, 129] as $length) {
+        $needle = str_repeat('a', $length);
+        $value = str_repeat('a', $length + 4);
+        expect(LiteralSearch::first($value, $needle))->toBe(0)
+            ->and(LiteralSearch::last($value, $needle))->toBe(4)
+            ->and(LiteralSearch::first($value, $needle, 4))->toBe(4)
+            ->and(LiteralSearch::first($value, $needle, 5))->toBeFalse()
+            ->and(LiteralSearch::first(substr($value, 0, $length - 1), $needle))->toBeFalse()
+            ->and(LiteralSearch::last(substr($value, 0, $length - 1), $needle))->toBeFalse();
+    }
+});
+
+it('rejects false prefix and suffix anchors without missing a later or earlier full match', function (): void {
+    $needle = str_repeat('a', 64) . 'b' . str_repeat('a', 64);
+    $falseAnchor = str_repeat('a', 160);
+    $value = $falseAnchor . 'x' . $needle . 'y' . $needle . 'z' . $falseAnchor;
+    $first = strlen($falseAnchor) + 1;
+    $last = $first + strlen($needle) + 1;
+
+    expect(LiteralSearch::first($value, $needle))->toBe($first)
+        ->and(LiteralSearch::first($value, $needle, $first + 1))->toBe($last)
+        ->and(LiteralSearch::last($value, $needle))->toBe($last)
+        ->and(LiteralSearch::first($falseAnchor, $needle))->toBeFalse()
+        ->and(LiteralSearch::last($falseAnchor, $needle))->toBeFalse()
+        ->and(LiteralSearch::first(str_repeat('b', 500) . str_repeat('a', 64), $needle))->toBeFalse()
+        ->and(LiteralSearch::last(str_repeat('a', 64) . str_repeat('b', 500), $needle))->toBeFalse()
+        ->and(LiteralSearch::first(str_repeat('b', 500), $needle))->toBeFalse()
+        ->and(LiteralSearch::last(str_repeat('b', 500), $needle))->toBeFalse();
+});
+
+it('agrees with native search for deterministic binary patterns and all valid offsets', function (): void {
+    $checks = 0;
+    foreach (["a", "ab", "a\0", "\xFF\0\x80", 'abcab'] as $period) {
+        foreach ([63, 64, 65, 96, 129] as $length) {
+            $needle = substr(str_repeat($period, 140), 0, $length);
+            $broken = substr_replace($needle, '!', intdiv($length, 2), 1);
+            foreach ([$needle . $broken . $needle, $broken . $needle . $broken, $broken . $broken, str_repeat($period, 90)] as $value) {
+                expect(LiteralSearch::last($value, $needle))->toBe(strrpos($value, $needle));
+                for ($offset = 0; $offset <= strlen($value); ++$offset) {
+                    $actual = LiteralSearch::first($value, $needle, $offset);
+                    $expected = strpos($value, $needle, $offset);
+                    if ($actual !== $expected) {
+                        throw new RuntimeException(sprintf('Literal mismatch: length %d, offset %d.', $length, $offset));
+                    }
+                    ++$checks;
+                }
+            }
+        }
+    }
+
+    expect($checks)->toBeGreaterThan(10000);
+});

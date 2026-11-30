@@ -449,3 +449,20 @@ it('enforces the UCS-2 scalar repertoire independently of the native converter',
             ->toThrow(InvalidArgumentException::class, 'UCS-2 cannot represent supplementary Unicode characters.');
     }
 });
+
+it('extracts using long delimiters with false anchors and preserves overlapping last matches', function (): void {
+    $delimiter = str_repeat('a', 64) . 'b' . str_repeat('a', 64);
+    $prefix = str_repeat('a', 200) . 'x';
+    $suffix = 'z' . str_repeat('a', 200);
+    $value = $prefix . $delimiter . 'payload' . $delimiter . $suffix;
+
+    expect(str_before($value, $delimiter))->toBe($prefix)
+        ->and(str_before($value, $delimiter, last: true))->toBe($prefix . $delimiter . 'payload')
+        ->and(str_after($value, $delimiter))->toBe('payload' . $delimiter . $suffix)
+        ->and(str_after($value, $delimiter, last: true))->toBe($suffix)
+        ->and(str_between($value, $delimiter, $delimiter))->toBe('payload')
+        ->and(str_between($prefix . $delimiter . $suffix, $delimiter, $delimiter))->toBeNull()
+        ->and(str_before($prefix, $delimiter))->toBeNull()
+        ->and(str_after($suffix, $delimiter, last: true))->toBeNull()
+        ->and(str_before(str_repeat('a', 70), str_repeat('a', 65), last: true))->toBe('aaaaa');
+});

@@ -274,3 +274,19 @@ it('finds or rejects long overlapping literal matches without losing grapheme bo
         ->and(str_position($value . 'a', $needle, 513))->toBeNull()
         ->and(str_position("👩🏽‍💻" . $value . 'a', $needle))->toBe(513);
 });
+
+it('preserves long literal matches and offsets in every public length unit', function (): void {
+    $needle = str_repeat('é', 40) . 'b';
+    $prefix = str_repeat('é', 100) . 'x';
+    $value = $prefix . $needle . 'x' . $needle;
+
+    foreach (LengthUnit::cases() as $unit) {
+        $first = str_length($prefix, $unit);
+        $last = str_length($prefix . $needle . 'x', $unit);
+        expect(str_position($value, $needle, unit: $unit))->toBe($first)
+            ->and(str_position($value, $needle, $first + 1, $unit))->toBe($last)
+            ->and(str_position($value, $needle, $last + 1, $unit))->toBeNull()
+            ->and(str_position(str_repeat('é', 2000), $needle, unit: $unit))->toBeNull()
+            ->and(str_position('é', $needle, unit: $unit))->toBeNull();
+    }
+});

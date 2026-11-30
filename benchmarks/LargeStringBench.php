@@ -6,6 +6,8 @@ namespace Componenta\String\Benchmarks;
 
 use PhpBench\Attributes as Bench;
 use function Componenta\String\str_convert_encoding;
+use Componenta\String\LengthUnit;
+use function Componenta\String\str_before;
 use function Componenta\String\str_position;
 use function Componenta\String\str_snake;
 use function Componenta\String\str_truncate;
@@ -20,6 +22,8 @@ final class LargeStringBench
     private string $combining;
     private string $longRepeated;
     private string $longNeedle;
+    private string $repeatedAscii;
+    private string $missingLongNeedle;
 
     public function prepare(): void
     {
@@ -28,6 +32,8 @@ final class LargeStringBench
         $this->combining = str_repeat("a\u{0301}", 10000) . 'a';
         $this->longRepeated = str_repeat("a\u{0301}", 32000);
         $this->longNeedle = str_repeat("a\u{0301}", 16000) . 'a';
+        $this->repeatedAscii = str_repeat('a', 64000);
+        $this->missingLongNeedle = str_repeat('a', 32000) . 'b';
     }
 
     public function benchAsciiLateMatch(): void
@@ -63,6 +69,16 @@ final class LargeStringBench
     public function benchLongNeedlePartialMatches(): void
     {
         str_position($this->longRepeated, $this->longNeedle);
+    }
+
+    public function benchLongMissingByteNeedle(): void
+    {
+        str_position($this->repeatedAscii, $this->missingLongNeedle, unit: LengthUnit::Byte);
+    }
+
+    public function benchLongMissingLastDelimiter(): void
+    {
+        str_before($this->repeatedAscii, $this->missingLongNeedle, last: true);
     }
 
     public function benchTruncateLarge(): void
