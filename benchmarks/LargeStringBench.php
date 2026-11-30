@@ -18,12 +18,16 @@ final class LargeStringBench
     private string $ascii;
     private string $regional;
     private string $combining;
+    private string $longRepeated;
+    private string $longNeedle;
 
     public function prepare(): void
     {
         $this->ascii = str_repeat('abcdefghij', 10000) . 'needle';
         $this->regional = str_repeat('🇸🇪', 10000) . '🇸';
         $this->combining = str_repeat("a\u{0301}", 10000) . 'a';
+        $this->longRepeated = str_repeat("a\u{0301}", 32000);
+        $this->longNeedle = str_repeat("a\u{0301}", 16000) . 'a';
     }
 
     public function benchAsciiLateMatch(): void
@@ -54,6 +58,11 @@ final class LargeStringBench
     public function benchUtf8Identity(): void
     {
         str_convert_encoding($this->regional, 'UTF-8', 'UTF-8');
+    }
+
+    public function benchLongNeedlePartialMatches(): void
+    {
+        str_position($this->longRepeated, $this->longNeedle);
     }
 
     public function benchTruncateLarge(): void

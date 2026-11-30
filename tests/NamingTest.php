@@ -155,3 +155,20 @@ it('keeps transliterator argument errors independent of intl diagnostics and res
         ini_set('intl.use_exceptions', (string) $oldExceptions);
     }
 });
+
+it('rejects a genuine ICU transformation that produces an unpaired UTF-16 surrogate', function (): void {
+    $old = ini_get('intl.use_exceptions');
+    try {
+        $transliterator = new IcuTransliterator('Hex-Any/Java');
+        foreach (['0', '1'] as $setting) {
+            ini_set('intl.use_exceptions', $setting);
+            expect($transliterator->transliterate('\u0041'))->toBe('A')
+                ->and($transliterator->transliterate('\uD83D\uDE00'))->toBe('😀')
+                ->and(fn() => $transliterator->transliterate('\uD800'))
+                ->toThrow(RuntimeException::class, 'ICU transliteration failed.')
+                ->and($transliterator->transliterate('\u0042'))->toBe('B');
+        }
+    } finally {
+        ini_set('intl.use_exceptions', (string) $old);
+    }
+});

@@ -262,3 +262,15 @@ it('continues past multiple interior matches before a standalone combining mark'
         ->and(str_position($value, "\u{0301}", 2))->toBe(4)
         ->and(str_position($value, "\u{0301}", 5))->toBeNull();
 });
+
+it('finds or rejects long overlapping literal matches without losing grapheme boundaries', function (): void {
+    $part = "a\u{0301}";
+    $needle = str_repeat($part, 512) . 'a';
+    $value = str_repeat($part, 1024);
+
+    expect(str_position($value, $needle))->toBeNull()
+        ->and(str_position($value . 'a', $needle))->toBe(512)
+        ->and(str_position($value . 'a', $needle, 512))->toBe(512)
+        ->and(str_position($value . 'a', $needle, 513))->toBeNull()
+        ->and(str_position("👩🏽‍💻" . $value . 'a', $needle))->toBe(513);
+});

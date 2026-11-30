@@ -164,7 +164,8 @@ final class Units
         $ends = Unicode::characters($value);
         $end = $ends->first();
         $needleBytes = strlen($needle);
-        $candidate = strpos($value, $needle, $offset);
+        $matches = new LiteralMatchCursor($value, $needle);
+        $candidate = $matches->findAtOrAfter($offset);
 
         // Iterating the start boundaries guarantees forward progress even
         // when there are many overlapping partial byte matches.
@@ -179,7 +180,7 @@ final class Units
 
             if ($start > $candidate) {
                 // All positions before the next start boundary are ineligible.
-                $candidate = strpos($value, $needle, $start);
+                $candidate = $matches->findAtOrAfter($start);
                 if ($candidate !== $start) {
                     continue;
                 }
@@ -199,7 +200,7 @@ final class Units
             }
 
             // A later match ending before the next end boundary is ineligible.
-            $candidate = strpos($value, $needle, $end - $needleBytes);
+            $candidate = $matches->findAtOrAfter($end - $needleBytes);
         }
 
         return null;
