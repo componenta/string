@@ -50,3 +50,7 @@ The cursor tests also enforce the documented compact prefix-table memory bound o
 ## Mutation reporting
 
 `composer mutation` retains Pest's normal score and exit behavior, but the mutation-only bootstrap also subscribes to Pest 4's finished-suite event. It reports `Strict mutation score` as tested mutations divided by all generated mutations (timeouts, uncovered, surviving and pending mutations remain in the denominator) and identifies each timed-out mutation by source location, mutator, run-specific ID and duration. A timeout is not automatically credited as an assertion failure in this additional metric: some mutations genuinely prevent progress, whereas others may time out because a test or runner is slow. The standard Pest score and this conservative score are intentionally reported separately. This diagnostic uses the Pest 4 mutation plugin's event API; it is not part of the production package.
+
+## Text properties and binary equality
+
+Run `php tools/check-text-contracts.php` to test the public whitespace and hard-line-ending functions over all Unicode scalar values, with an explicit 25-scalar White_Space table from [Unicode 17.0 PropList.txt](https://www.unicode.org/Public/17.0.0/ucd/PropList.txt) and independently constructed UTF-8 bytes. The runner also tests every ordered pair of whitespace and hard-line-ending characters, including the CRLF exception, and all 65,536 ordered byte pairs for exact and ASCII-caseless comparison, including NUL-containing strings. It runs on each CI platform independently of mutation testing.

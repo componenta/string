@@ -42,3 +42,5 @@ jobs:
       - run: php tools/check-transcoding.php
       - name: Verify malformed Unicode input rejection
         run: php tools/check-invalid-unicode.php
+      - name: Verify text properties and binary equality
+        run: php tools/check-text-contracts.php
