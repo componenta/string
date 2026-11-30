@@ -139,3 +139,10 @@ it('does not depend on default mbstring encoding or locale for unit operations',
         mb_internal_encoding($oldEncoding);
     }
 });
+
+it('finds no match after the requested grapheme boundary', function (): void {
+    expect(str_position("e\u{0301}x", 'e', 1))->toBeNull()
+        ->and(str_position("e\u{0301}x", 'z'))->toBeNull()
+        ->and(str_position('é', '', 1))->toBe(1)
+        ->and(str_position('é', '', 2))->toBeNull();
+});

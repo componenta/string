@@ -69,7 +69,7 @@ Extractors return null for missing delimiters and '' for an existing empty resul
 
 ## Encoding
 
-`str_convert_encoding(string $value, string $from, string $to): string` uses iconv with explicit encoding names. Modifiers such as //IGNORE and //TRANSLIT are rejected. Unsupported encodings, malformed input or unrepresentable output cause an exception; no silent recovery is requested. Native iconv conversion notices and warnings are translated to argument exceptions by a scoped error handler restored in finally. No application error handler is retained or changed after the call. Supported names and mapping behavior depend on the platform's iconv implementation. The method does not guess encodings.
+`str_convert_encoding(string $value, string $from, string $to): string` uses iconv with explicit encoding names recognized by both iconv and mbstring. Input and output are validated with mbstring, preventing acceptance of malformed UTF-8 even on permissive iconv implementations. Modifiers such as //IGNORE and //TRANSLIT are rejected. Unsupported encodings, malformed input or unrepresentable output cause an exception; no silent recovery is requested. Native iconv conversion notices and warnings are translated to argument exceptions by a scoped error handler restored in finally. No application error handler is retained or changed after the call. Supported names and mapping behavior depend on the platform's iconv implementation. The method does not guess encodings.
 
 ## References
 

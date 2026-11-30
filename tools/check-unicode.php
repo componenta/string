@@ -22,7 +22,7 @@ function textFromHex(string $sequence): string
 {
     $result = '';
     foreach (explode(' ', trim($sequence)) as $hex) {
-        if ($hex === '' || !ctype_xdigit($hex)) {
+        if (preg_match('/\A[0-9A-Fa-f]+\z/D', $hex) !== 1) {
             throw new RuntimeException('Invalid Unicode code point in fixture.');
         }
 

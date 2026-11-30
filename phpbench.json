@@ -1,18 +1,4 @@
 {
     "runner.bootstrap": "vendor/autoload.php",
-    "runner.path": "benchmarks",
-    "report.generators": {
-        "aggregate": {
-            "generator": "table",
-            "cols": [
-                "benchmark",
-                "subject",
-                "set",
-                "revs",
-                "its",
-                "mode",
-                "rstdev"
-            ]
-        }
-    }
+    "runner.path": "benchmarks"
 }

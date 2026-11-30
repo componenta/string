@@ -134,3 +134,15 @@ it('restores the application error handler after successful and failed encoding 
         restore_error_handler();
     }
 });
+
+it('rejects invalid Unicode scalars even when iconv accepts them', function (): void {
+    foreach (["\xF8\x88\x80\x80\x80", "\xF4\x90\x80\x80", "\xED\xA0\x80"] as $invalid) {
+        expect(fn() => str_convert_encoding($invalid, 'UTF-8', 'UTF-8'))->toThrow(InvalidArgumentException::class)
+            ->and(fn() => str_convert_encoding($invalid, 'UTF8', 'UTF-8'))->toThrow(InvalidArgumentException::class);
+    }
+
+    expect(str_convert_encoding("\x3D\xD8\x00\xDE", 'UTF-16LE', 'UTF-8'))->toBe('😀')
+        ->and(str_convert_encoding('😀', 'UTF-8', 'UTF-16LE'))->toBe("\x3D\xD8\x00\xDE")
+        ->and(fn() => str_convert_encoding("\x00\xD8", 'UTF-16LE', 'UTF-8'))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => str_convert_encoding('a', 'UTF-8', 'NONEXISTENT-ENCODING'))->toThrow(InvalidArgumentException::class);
+});

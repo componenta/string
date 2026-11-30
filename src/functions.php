@@ -322,7 +322,7 @@ function str_camel(string $value): string
 
 /**
  * Strict iconv conversion, without //IGNORE or //TRANSLIT modifiers.
- * Supported encodings and mappings depend on the platform's iconv.
+ * Encodings must be recognized by mbstring and iconv. Mappings depend on the platform's iconv.
  */
 function str_convert_encoding(string $value, string $from, string $to): string
 {
@@ -330,6 +330,20 @@ function str_convert_encoding(string $value, string $from, string $to): string
         if (preg_match('/\A[A-Za-z0-9][A-Za-z0-9._:-]*\z/D', $encoding) !== 1) {
             throw new InvalidArgumentException('Encoding names must be explicit, without conversion modifiers.');
         }
+    }
+
+    // iconv implementations may accept out-of-range Unicode scalars (including
+    // obsolete five-byte UTF-8 sequences). Require both libraries to recognize
+    // the encoding and validate the input before calling iconv.
+    try {
+        $validInput = mb_check_encoding($value, $from);
+        mb_check_encoding('', $to);
+    } catch (\ValueError $exception) {
+        throw new InvalidArgumentException('Unsupported encoding.', previous: $exception);
+    }
+
+    if (!$validInput) {
+        throw new InvalidArgumentException('Input is not valid in the source encoding.');
     }
 
     // iconv reports expected conversion failures as native notices/warnings.
@@ -347,6 +361,10 @@ function str_convert_encoding(string $value, string $from, string $to): string
 
     if ($result === false) {
         throw new InvalidArgumentException('Invalid input, unsupported encoding, or unrepresentable output.');
+    }
+
+    if (!mb_check_encoding($result, $to)) {
+        throw new RuntimeException('Converter returned invalid data for the target encoding.');
     }
 
     return $result;
