@@ -40,7 +40,7 @@ final class Encoding
         // backslash in CP932). Valid target bytes alone cannot detect this.
         $decoded = $from === 'UTF-8' ? $value : self::nativeConvert($value, $from, 'UTF-8');
 
-        if (!mb_check_encoding($decoded, 'UTF-8')) {
+        if ($from !== 'UTF-8' && !mb_check_encoding($decoded, 'UTF-8')) {
             throw new InvalidArgumentException('Source encoding does not represent valid Unicode scalar values.');
         }
 

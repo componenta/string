@@ -1,0 +1,29 @@
+name: Portability
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portability:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: intl, mbstring, iconv, dom, xml, xmlwriter, simplexml
+          coverage: none
+          tools: composer:v2
+      - name: Record platform and native text libraries
+        run: php -r 'printf("PHP %s; ICU %s; iconv %s %s\n", PHP_VERSION, INTL_ICU_VERSION, ICONV_IMPL, ICONV_VERSION);'
+      - run: composer validate --strict
+      - run: composer install --prefer-dist --no-interaction
+      - run: composer analyse
+      - run: composer test
+      - run: php tools/check-transcoding.php

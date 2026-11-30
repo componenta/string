@@ -113,13 +113,32 @@ it('reports a genuine slug processing failure when PCRE refuses a match', functi
 it('keeps transliterator argument errors independent of intl diagnostics and restores handlers', function (): void {
     $oldLevel = ini_get('intl.error_level');
     $oldExceptions = ini_get('intl.use_exceptions');
+    // PHP 8.5 deprecates configuring a nonzero intl.error_level. Exercise
+    // legacy application configuration without leaking that expected setup
+    // deprecation into the test runner or hiding other diagnostics.
+    $configure = static function (string $level): void {
+        set_error_handler(static function (int $severity, string $message): bool {
+            if ($severity === E_DEPRECATED && str_contains($message, 'intl.error_level')) {
+                return true;
+            }
+
+            throw new LogicException('Unexpected configuration diagnostic: ' . $message);
+        });
+        try {
+            ini_set('intl.error_level', $level);
+        } finally {
+            restore_error_handler();
+        }
+    };
     $handler = static function (int $severity, string $message): bool {
         throw new LogicException('Unexpected native diagnostic: ' . $message);
     };
+
+    $configure((string) E_WARNING);
     set_error_handler($handler);
 
     try {
-        ini_set('intl.error_level', (string) E_WARNING);
+        expect(ini_get('intl.error_level'))->toBe((string) E_WARNING);
         foreach (['0', '1'] as $setting) {
             ini_set('intl.use_exceptions', $setting);
             expect(fn() => new IcuTransliterator('Componenta-Invalid-Transform-123'))
@@ -132,7 +151,7 @@ it('keeps transliterator argument errors independent of intl diagnostics and res
         }
     } finally {
         restore_error_handler();
-        ini_set('intl.error_level', (string) $oldLevel);
+        $configure((string) $oldLevel);
         ini_set('intl.use_exceptions', (string) $oldExceptions);
     }
 });
