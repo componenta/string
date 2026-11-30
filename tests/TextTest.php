@@ -466,3 +466,27 @@ it('extracts using long delimiters with false anchors and preserves overlapping 
         ->and(str_after($suffix, $delimiter, last: true))->toBeNull()
         ->and(str_before(str_repeat('a', 70), str_repeat('a', 65), last: true))->toBe('aaaaa');
 });
+
+it('rejects transfer encodings and their aliases without native deprecations', function (): void {
+    $handler = static function (int $severity, string $message): never {
+        throw new LogicException('Unexpected native diagnostic: ' . $message);
+    };
+    set_error_handler($handler);
+
+    try {
+        foreach (['BASE64', 'base64', 'Quoted-Printable', 'qprint', 'HTML-ENTITIES', 'html', 'UUENCODE', 'x-uuencode'] as $name) {
+            foreach (['', 'QQ==', 'ordinary text'] as $value) {
+                expect(fn() => str_convert_encoding($value, $name, 'UTF-8'))
+                    ->toThrow(InvalidArgumentException::class, 'Transfer encodings are not character encodings.')
+                    ->and(fn() => str_convert_encoding($value, 'UTF-8', $name))
+                    ->toThrow(InvalidArgumentException::class, 'Transfer encodings are not character encodings.')
+                    ->and(get_error_handler())->toBe($handler);
+            }
+        }
+
+        expect(str_convert_encoding('é', 'UTF-8', 'ISO-8859-1'))->toBe("\xE9")
+            ->and(get_error_handler())->toBe($handler);
+    } finally {
+        restore_error_handler();
+    }
+});

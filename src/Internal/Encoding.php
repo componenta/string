@@ -118,6 +118,10 @@ final class Encoding
         // particular, MIME names are not reliable canonical names for all
         // legacy encodings (different mappings may share a MIME name).
         return match (strtoupper($encoding)) {
+            // mbstring also accepts transfer/escaping formats and emits
+            // E_DEPRECATED for them. They are not character encodings.
+            'BASE64', 'QUOTED-PRINTABLE', 'QPRINT', 'HTML-ENTITIES', 'HTML',
+            'UUENCODE', 'X-UUENCODE' => throw new InvalidArgumentException('Transfer encodings are not character encodings.'),
             'UTF8', 'UTF-8' => 'UTF-8',
             'UTF16', 'UTF-16' => 'UTF-16',
             'UTF32', 'UTF-32', 'UCS4', 'UCS-4', 'ISO-10646-UCS-4' => 'UTF-32',
