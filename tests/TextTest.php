@@ -194,3 +194,25 @@ it('reports PCRE resource exhaustion instead of returning altered text', functio
         ini_set('pcre.backtrack_limit', (string) $old);
     }
 });
+
+it('rejects invalid locale bytes and lengths before calling ICU', function (): void {
+    foreach (['', "root\0tr", "root\n", "en_US ", '中文', "\xFF", str_repeat('a', INTL_MAX_LOCALE_LEN + 1)] as $locale) {
+        expect(fn() => str_words('', $locale))->toThrow(InvalidArgumentException::class, 'Locale must be')
+            ->and(fn() => str_truncate_words('', 0, locale: $locale))->toThrow(InvalidArgumentException::class, 'Locale must be');
+    }
+    expect(str_words('one two', 'en-US'))->toBe(['one', 'two'])
+        ->and(str_words('one two', 'en_US@calendar=gregorian'))->toBe(['one', 'two']);
+});
+
+it('reports a real PCRE split error when name segmentation exhausts the configured budget', function (): void {
+    $old = ini_get('pcre.backtrack_limit');
+    try {
+        ini_set('pcre.backtrack_limit', '0');
+        // Neither case-transition expression can match this input, but the
+        // separator expression requires a matching attempt.
+        expect(fn() => \Componenta\String\str_name_words('---'))
+            ->toThrow(RuntimeException::class, 'Unable to split name: Backtrack limit exhausted');
+    } finally {
+        ini_set('pcre.backtrack_limit', (string) $old);
+    }
+});

@@ -228,10 +228,6 @@ function str_mask(string $value, int $visiblePrefix = 0, int $visibleSuffix = 0,
 function str_words(string $value, string $locale = 'root'): array
 {
     Unicode::requireValid($value);
-    if ($locale === '') {
-        throw new InvalidArgumentException('Locale must not be empty.');
-    }
-
     $words = [];
 
     foreach (WordBoundaries::iterate($value, $locale) as [$start, $end]) {
@@ -244,8 +240,8 @@ function str_words(string $value, string $locale = 'root'): array
 /** Preserves original bytes up to the last retained lexical word, then appends suffix. */
 function str_truncate_words(string $value, int $limit, string $suffix = '…', string $locale = 'root'): string
 {
-    if ($limit < 0 || $locale === '') {
-        throw new InvalidArgumentException('Limit must be nonnegative and locale must not be empty.');
+    if ($limit < 0) {
+        throw new InvalidArgumentException('Limit must be nonnegative.');
     }
 
     Unicode::requireValid($value);

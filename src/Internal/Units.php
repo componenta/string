@@ -162,25 +162,31 @@ final class Units
     {
         $starts = Unicode::characters($value);
         $ends = Unicode::characters($value);
-        $start = $starts->first();
         $end = $ends->first();
-        $index = 0;
         $needleBytes = strlen($needle);
+        $candidate = strpos($value, $needle, $offset);
 
-        while (($candidate = strpos($value, $needle, $offset)) !== false) {
-            while ($start < $candidate) {
-                $start = $starts->next();
-                ++$index;
+        // Iterating the start boundaries guarantees forward progress even
+        // when there are many overlapping partial byte matches.
+        foreach ($starts as $index => $start) {
+            if ($candidate === false) {
+                return null;
             }
 
-            if ($start !== $candidate) {
-                // All positions before the next start boundary are ineligible.
-                $offset = $start;
+            if ($start < $candidate) {
                 continue;
             }
 
+            if ($start > $candidate) {
+                // All positions before the next start boundary are ineligible.
+                $candidate = strpos($value, $needle, $start);
+                if ($candidate !== $start) {
+                    continue;
+                }
+            }
+
             $target = $candidate + $needleBytes;
-            while ($end < $target) {
+            while ($end !== IntlBreakIterator::DONE && $end < $target) {
                 $end = $ends->next();
             }
 
@@ -188,8 +194,12 @@ final class Units
                 return $index;
             }
 
+            if ($end === IntlBreakIterator::DONE) {
+                throw new RuntimeException('Unexpected end of grapheme boundaries.');
+            }
+
             // A later match ending before the next end boundary is ineligible.
-            $offset = $end - $needleBytes;
+            $candidate = strpos($value, $needle, $end - $needleBytes);
         }
 
         return null;

@@ -13,3 +13,14 @@ composer conformance -- /tmp/componenta-unicode/NormalizationTest.txt /tmp/compo
 The runner rejects mismatched fixture versions and empty datasets; it verifies all four normalization forms, grapheme chunking, length, slicing and exact matching of each cluster from its boundary. Word segmentation may have ICU locale tailoring. Full case folding uses mbstring's Unicode data, which may have a different version from ICU; the Pest suite separately checks its default and canonical caseless contracts.
 
 Data: [Unicode Character Database](https://www.unicode.org/ucd/), [Unicode data license](https://www.unicode.org/license.txt). The fixtures are fetched separately, not redistributed in this repository.
+
+## Case folding (PHP 8.5)
+
+PHP 8.5 mbstring uses Unicode 17.0 data regardless of the runtime ICU version (see [PHP mbstring manual](https://www.php.net/mbstring)). The additional runner checks default full mappings (C/F) from the official CaseFolding.txt, including identity mappings for every Unicode scalar value, as well as equality symmetry and folding idempotence for every listed full mapping.
+
+```bash
+curl --fail --location --retry 3 "https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt" -o /tmp/componenta-unicode/CaseFolding.txt
+composer casefold -- /tmp/componenta-unicode/CaseFolding.txt
+```
+
+The runner rejects PHP versions outside the 8.5 minor series, rather than silently testing a potentially different mbstring Unicode version. Normalization conformance also checks canonical comparison for every pair in each official normalization vector.

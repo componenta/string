@@ -24,3 +24,7 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 "https://www.unicode.org/Public/$version/ucd/NormalizationTest.txt" -o "$RUNNER_TEMP/unicode/NormalizationTest.txt"
           curl --fail --silent --show-error --location --retry 3 "https://www.unicode.org/Public/$version/ucd/auxiliary/GraphemeBreakTest.txt" -o "$RUNNER_TEMP/unicode/GraphemeBreakTest.txt"
           composer conformance -- "$RUNNER_TEMP/unicode/NormalizationTest.txt" "$RUNNER_TEMP/unicode/GraphemeBreakTest.txt"
+      - name: Verify PHP 8.5 default full case folding
+        run: |
+          curl --fail --silent --show-error --location --retry 3 "https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt" -o "$RUNNER_TEMP/unicode/CaseFolding.txt"
+          composer casefold -- "$RUNNER_TEMP/unicode/CaseFolding.txt"

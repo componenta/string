@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Componenta\String\NormalizationForm;
+use Componenta\String\ComparisonMode;
+use function Componenta\String\str_equals;
 use function Componenta\String\str_chunks;
 use function Componenta\String\str_length;
 use function Componenta\String\str_normalize;
@@ -89,6 +91,17 @@ foreach (vectors($argv[1], 'NormalizationTest-' . $version . '.txt') as $line =>
             ++$checks;
         }
     }
+    // The test data specifies canonical equivalence classes through NFD.
+    foreach ($values as $leftIndex => $left) {
+        foreach ($values as $rightIndex => $right) {
+            $expected = $values[$leftIndex < 3 ? 2 : 4] === $values[$rightIndex < 3 ? 2 : 4];
+            if (str_equals($left, $right, ComparisonMode::Canonical) !== $expected) {
+                throw new RuntimeException(sprintf('Canonical comparison mismatch on line %d, inputs %d/%d', $line, $leftIndex, $rightIndex));
+            }
+            ++$checks;
+        }
+    }
+
     ++$normalizationVectors;
 }
 
