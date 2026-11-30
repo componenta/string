@@ -7,39 +7,20 @@ namespace Componenta\String\Internal;
 use Generator;
 use RuntimeException;
 
-/**
- * @internal Monotonic exact byte-match cursor used after a rejected grapheme match.
- *
- * The first lookup and short needles use native strpos. Repeated lookups
- * with a longer needle use a single overlapping KMP scan instead of repeatedly
- * preprocessing and comparing the same long prefix.
- */
+/** @internal Monotonic exact byte-match cursor for overlapping long-needle searches. */
 final class LiteralMatchCursor
 {
-    private const int LINEAR_THRESHOLD = 64;
+    /** @var Generator<int, int, mixed, void> */
+    private readonly Generator $matches;
 
-    private bool $searched = false;
+    public function __construct(string $value, string $needle, int $offset)
+    {
+        $this->matches = self::linearMatches($value, $needle, $offset);
+    }
 
-    /** @var Generator<int, int, mixed, void>|null */
-    private ?Generator $matches = null;
-
-    public function __construct(private readonly string $value, private readonly string $needle) {}
-
-    /** Offsets must be nondecreasing. Returns the first match at or after offset. */
+    /** Offsets must be nondecreasing and at least the initial offset. */
     public function findAtOrAfter(int $offset): int|false
     {
-        if (!$this->searched || strlen($this->needle) < self::LINEAR_THRESHOLD) {
-            $this->searched = true;
-
-            return strpos($this->value, $this->needle, $offset);
-        }
-
-        if ($offset > strlen($this->value) - strlen($this->needle)) {
-            return false;
-        }
-
-        $this->matches ??= $this->linearMatches($offset);
-
         while ($this->matches->valid()) {
             $position = $this->matches->current();
             if ($position >= $offset) {
@@ -53,9 +34,13 @@ final class LiteralMatchCursor
     }
 
     /** @return Generator<int, int, mixed, void> */
-    private function linearMatches(int $offset): Generator
+    private static function linearMatches(string $value, string $needle, int $offset): Generator
     {
-        $length = strlen($this->needle);
+        $length = strlen($needle);
+        $bytes = strlen($value);
+        if ($offset > $bytes - $length) {
+            return;
+        }
 
         // A compact uint32 prefix table avoids one PHP zval per needle byte.
         // ICU uses signed 32-bit boundary indexes; reject an unrepresentable
@@ -66,31 +51,31 @@ final class LiteralMatchCursor
 
         $table = str_repeat("\0", $length * 4);
         for ($index = 1, $matched = 0; $index < $length; ++$index) {
-            $byte = $this->needle[$index];
-            while ($matched > 0 && $this->needle[$matched] !== $byte) {
+            $byte = $needle[$index];
+            while ($matched > 0 && $needle[$matched] !== $byte) {
                 $matched = self::prefixAt($table, $matched - 1);
             }
 
-            if ($this->needle[$matched] === $byte) {
+            if ($needle[$matched] === $byte) {
                 ++$matched;
             }
 
             // Fixed-size, little-endian entries; no repeated table reallocations.
             $cell = $index * 4;
-            $table[$cell] = chr($matched & 0xFF);
-            $table[$cell + 1] = chr(($matched >> 8) & 0xFF);
-            $table[$cell + 2] = chr(($matched >> 16) & 0xFF);
-            $table[$cell + 3] = chr(($matched >> 24) & 0xFF);
+            $entry = pack('V', $matched);
+            $table[$cell] = $entry[0];
+            $table[$cell + 1] = $entry[1];
+            $table[$cell + 2] = $entry[2];
+            $table[$cell + 3] = $entry[3];
         }
 
-        $bytes = strlen($this->value);
         for ($index = $offset, $matched = 0; $index < $bytes; ++$index) {
-            $byte = $this->value[$index];
-            while ($matched > 0 && $this->needle[$matched] !== $byte) {
+            $byte = $value[$index];
+            while ($matched > 0 && $needle[$matched] !== $byte) {
                 $matched = self::prefixAt($table, $matched - 1);
             }
 
-            if ($this->needle[$matched] === $byte) {
+            if ($needle[$matched] === $byte) {
                 ++$matched;
             }
 
@@ -106,11 +91,10 @@ final class LiteralMatchCursor
 
     private static function prefixAt(string $table, int $index): int
     {
-        $offset = $index * 4;
+        // Every lookup addresses a previously initialized uint32 entry.
+        /** @var array{1: int} $entry */
+        $entry = unpack('V', $table, $index * 4);
 
-        return ord($table[$offset])
-            | (ord($table[$offset + 1]) << 8)
-            | (ord($table[$offset + 2]) << 16)
-            | (ord($table[$offset + 3]) << 24);
+        return $entry[1];
     }
 }

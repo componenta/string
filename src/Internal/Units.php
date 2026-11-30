@@ -11,6 +11,8 @@ use RuntimeException;
 /** @internal Operations on previously validated strings, except in byte mode. */
 final class Units
 {
+    private const int LINEAR_SEARCH_THRESHOLD = 64;
+
     private function __construct() {}
 
     public static function length(string $value, LengthUnit $unit): int
@@ -164,8 +166,13 @@ final class Units
         $ends = Unicode::characters($value);
         $end = $ends->first();
         $needleBytes = strlen($needle);
-        $matches = new LiteralMatchCursor($value, $needle);
-        $candidate = $matches->findAtOrAfter($offset);
+        // The native path stays allocation-free for short needles. Long
+        // repeated partial matches share one KMP prefix table and scan.
+        $find = $needleBytes < self::LINEAR_SEARCH_THRESHOLD
+            ? static fn(int $from): int|false => strpos($value, $needle, $from)
+            : (new LiteralMatchCursor($value, $needle, $offset))->findAtOrAfter(...);
+
+        $candidate = $find($offset);
 
         // Iterating the start boundaries guarantees forward progress even
         // when there are many overlapping partial byte matches.
@@ -180,7 +187,7 @@ final class Units
 
             if ($start > $candidate) {
                 // All positions before the next start boundary are ineligible.
-                $candidate = $matches->findAtOrAfter($start);
+                $candidate = $find($start);
                 if ($candidate !== $start) {
                     continue;
                 }
@@ -200,7 +207,7 @@ final class Units
             }
 
             // A later match ending before the next end boundary is ineligible.
-            $candidate = $matches->findAtOrAfter($end - $needleBytes);
+            $candidate = $find($end - $needleBytes);
         }
 
         return null;
