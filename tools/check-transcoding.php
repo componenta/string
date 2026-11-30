@@ -87,3 +87,37 @@ for ($point = 0; $point <= 0x10FFFF; ++$point) {
 }
 
 printf("Unicode transcoding: %d scalar values, %d batched bidirectional checks passed.\n", $scalars, $checks);
+
+
+// UCS-2 differs from UTF-16 only in its scalar repertoire. Verify all
+// representable BMP scalars using the direct code-unit oracle; old native
+// libiconv versions must not silently broaden UCS-2 to UTF-16.
+$bmpScalars = 0;
+$bmpChecks = 0;
+$utf8 = $be = $le = '';
+for ($point = 0; $point <= 0xFFFF; ++$point) {
+    if ($point >= 0xD800 && $point <= 0xDFFF) {
+        continue;
+    }
+
+    $utf8 .= mb_chr($point, 'UTF-8');
+    $be .= pack('n', $point);
+    $le .= pack('v', $point);
+    ++$bmpScalars;
+    if ($bmpScalars % 4096 === 0 || $point === 0xFFFF) {
+        foreach ([
+            ['UCS-2BE', $be],
+            ['UCS-2LE', $le],
+            ['UCS-2', "\xFE\xFF" . $be],
+        ] as [$encoding, $expected]) {
+            if (str_convert_encoding($utf8, 'UTF-8', $encoding) !== $expected
+                || str_convert_encoding($expected, $encoding, 'UTF-8') !== $utf8) {
+                throw new RuntimeException('UCS-2 scalar oracle mismatch for ' . $encoding);
+            }
+            $bmpChecks += 2;
+        }
+        $utf8 = $be = $le = '';
+    }
+}
+
+printf("UCS-2: %d BMP scalars, %d batched bidirectional checks passed.\n", $bmpScalars, $bmpChecks);

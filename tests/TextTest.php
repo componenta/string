@@ -421,3 +421,31 @@ it('preserves arbitrary valid UTF-8 bytes when using the UTF8 alias', function (
         ->and(str_convert_encoding($value, 'UTF-8', 'utf8'))->toBe($value)
         ->and(fn() => str_convert_encoding("\xFF", 'UTF8', 'UTF8'))->toThrow(InvalidArgumentException::class);
 });
+
+it('enforces the UCS-2 scalar repertoire independently of the native converter', function (): void {
+    // All BMP scalars, including noncharacters, remain representable.
+    $bmp = "\0\u{D7FF}\u{E000}\u{FFFF}";
+    foreach (['UCS-2BE', 'ucs-2be', 'byte2be', 'UCS-2LE', 'ucs-2le', 'byte2le'] as $encoding) {
+        $order = str_ends_with(strtolower($encoding), 'be') ? 'UTF-16BE' : 'UTF-16LE';
+        $expected = mb_convert_encoding($bmp, $order, 'UTF-8');
+        expect(str_convert_encoding($bmp, 'UTF-8', $encoding))->toBe($expected)
+            ->and(str_convert_encoding($expected, $encoding, 'UTF-8'))->toBe($bmp);
+
+        foreach (["\u{10000}", "\u{40000}", "\u{80000}", "\u{C0000}", "\u{10FFFF}", 'A😀B'] as $supplementary) {
+            $pair = mb_convert_encoding($supplementary, $order, 'UTF-8');
+            expect(fn() => str_convert_encoding($supplementary, 'UTF-8', $encoding))
+                ->toThrow(InvalidArgumentException::class, 'UCS-2 cannot represent supplementary Unicode characters.')
+                ->and(fn() => str_convert_encoding($pair, $encoding, 'UTF-8'))
+                ->toThrow(InvalidArgumentException::class, 'UCS-2 cannot represent supplementary Unicode characters.')
+                ->and(fn() => str_convert_encoding($pair, $encoding, $encoding))
+                ->toThrow(InvalidArgumentException::class, 'UCS-2 cannot represent supplementary Unicode characters.');
+        }
+    }
+
+    foreach (['UCS-2', 'ucs2', 'ISO-10646-UCS-2', 'UNICODE'] as $encoding) {
+        expect(fn() => str_convert_encoding("\xD8\x3D\xDE\x00", $encoding, 'UTF-8'))
+            ->toThrow(InvalidArgumentException::class, 'UCS-2 cannot represent supplementary Unicode characters.')
+            ->and(fn() => str_convert_encoding("\xFF\xFE\x3D\xD8\x00\xDE", $encoding, 'UTF-8'))
+            ->toThrow(InvalidArgumentException::class, 'UCS-2 cannot represent supplementary Unicode characters.');
+    }
+});

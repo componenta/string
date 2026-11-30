@@ -20,6 +20,19 @@ final class Encoding
         [$value, $from] = self::decodeBom($value, $from);
         [$to, $bom] = self::target($to);
 
+        // UCS-2 is the BMP scalar subset of UTF-16. Some native iconv
+        // implementations treat UCS-2 as UTF-16 and accept surrogate pairs.
+        // Resolve its byte order using the same codec, then enforce the
+        // narrower character repertoire independently of the platform.
+        $sourceUcs2 = self::isUcs2($from);
+        $targetUcs2 = self::isUcs2($to);
+        if ($sourceUcs2) {
+            $from = 'UTF-16' . substr($from, -2);
+        }
+        if ($targetUcs2) {
+            $to = 'UTF-16' . substr($to, -2);
+        }
+
         // iconv implementations may accept out-of-range Unicode scalars.
         // Validate using the same concrete byte order used for conversion.
         try {
@@ -42,6 +55,12 @@ final class Encoding
 
         if ($from !== 'UTF-8' && !mb_check_encoding($decoded, 'UTF-8')) {
             throw new InvalidArgumentException('Source encoding does not represent valid Unicode scalar values.');
+        }
+
+        // In valid UTF-8, F0..F4 are precisely the leading bytes of
+        // supplementary scalar values; continuation bytes cannot match.
+        if (($sourceUcs2 || $targetUcs2) && strpbrk($decoded, "\xF0\xF1\xF2\xF3\xF4") !== false) {
+            throw new InvalidArgumentException('UCS-2 cannot represent supplementary Unicode characters.');
         }
 
         if ($to === 'UTF-8') {
@@ -105,10 +124,15 @@ final class Encoding
             'UCS-4BE', 'BYTE4BE' => 'UTF-32BE',
             'UCS-4LE', 'BYTE4LE' => 'UTF-32LE',
             'UCS2', 'UCS-2', 'ISO-10646-UCS-2', 'UNICODE' => 'UCS-2',
-            'BYTE2BE' => 'UCS-2BE',
-            'BYTE2LE' => 'UCS-2LE',
+            'UCS-2BE', 'BYTE2BE' => 'UCS-2BE',
+            'UCS-2LE', 'BYTE2LE' => 'UCS-2LE',
             default => $encoding,
         };
+    }
+
+    private static function isUcs2(string $encoding): bool
+    {
+        return $encoding === 'UCS-2BE' || $encoding === 'UCS-2LE';
     }
 
     /** @return array{string, string} Payload and explicit source encoding. */

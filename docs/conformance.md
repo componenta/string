@@ -27,7 +27,7 @@ The runner rejects PHP versions outside the 8.5 minor series, rather than silent
 
 ## Unicode transcoding
 
-Run `php tools/check-transcoding.php` to verify every Unicode scalar value, in bounded batches, in both directions between UTF-8 and the explicit UTF-16LE, UTF-16BE, UTF-32LE and UTF-32BE encodings. Expected UTF-16 surrogate pairs and UTF-32 code units are built directly with pack(), independently of iconv and mb_convert_encoding. This includes noncharacters and NUL, but excludes surrogate code points, which are not Unicode scalar values. The runner also verifies generic UTF-16/32 with a big-endian BOM, little-endian BOM and no BOM.
+Run `php tools/check-transcoding.php` to verify every Unicode scalar value, in bounded batches, in both directions between UTF-8 and the explicit UTF-16LE, UTF-16BE, UTF-32LE and UTF-32BE encodings. Expected UTF-16 surrogate pairs and UTF-32 code units are built directly with pack(), independently of iconv and mb_convert_encoding. This includes noncharacters and NUL, but excludes surrogate code points, which are not Unicode scalar values. The runner also verifies generic UTF-16/32 with a big-endian BOM, little-endian BOM and no BOM, and both byte orders plus generic output for all 63,488 BMP scalar values in UCS-2.
 
 Legacy encoding conversion is checked by portable round-trip tests using the platform's native decoding mappings. The library rejects a conversion that changes the decoded Unicode sequence even when the native converter does not report an error.
 
