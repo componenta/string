@@ -168,7 +168,7 @@ final class Units
 
         // Iterating the start boundaries guarantees forward progress even
         // when there are many overlapping partial byte matches.
-        foreach ($starts as $index => $start) {
+        for ($index = 0, $start = $starts->first(); $start !== IntlBreakIterator::DONE; ++$index, $start = $starts->next()) {
             if ($candidate === false) {
                 return null;
             }
