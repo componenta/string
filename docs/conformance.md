@@ -10,13 +10,13 @@ curl --fail --location --retry 3 "https://www.unicode.org/Public/$version/ucd/au
 composer conformance -- /tmp/componenta-unicode/NormalizationTest.txt /tmp/componenta-unicode/GraphemeBreakTest.txt
 ```
 
-The runner rejects mismatched fixture versions and empty datasets; it verifies all four normalization forms, grapheme chunking at all chunk sizes, length, all bounded slices and remainders, masking with every relevant prefix/suffix combination, truncation budgets, and exact matching for all contiguous code-point substrings (including partial graphemes, an empty needle and missing matches) from every relevant offset. Expected boundaries come directly from the official test vectors. Word segmentation may have ICU locale tailoring. Full case folding uses mbstring's Unicode data, which may have a different version from ICU; the Pest suite separately checks its default and canonical caseless contracts.
+The shared fixture reader rejects mismatched headers, empty or truncated datasets, data after the EOF marker, malformed scalar values, missing core normalization sections, non-alternating grapheme boundary tokens and mismatched declared grapheme vector counts. It also checks UAX #15 conformance condition 2 for every Unicode scalar not explicitly listed in Part 1 (all four forms must be identical to the input); it verifies all four normalization forms, grapheme chunking at all chunk sizes, length, all bounded slices and remainders, masking with every relevant prefix/suffix combination, truncation budgets, and exact matching for all contiguous code-point substrings (including partial graphemes, an empty needle and missing matches) from every relevant offset. Expected boundaries come directly from the official test vectors. Word segmentation may have ICU locale tailoring. Full case folding uses mbstring's Unicode data, which may have a different version from ICU; the Pest suite separately checks its default and canonical caseless contracts.
 
 Data: [Unicode Character Database](https://www.unicode.org/ucd/), [Unicode data license](https://www.unicode.org/license.txt). The fixtures are fetched separately, not redistributed in this repository.
 
 ## Case folding (PHP 8.5)
 
-PHP 8.5 mbstring uses Unicode 17.0 data regardless of the runtime ICU version (see [PHP mbstring manual](https://www.php.net/mbstring)). The additional runner checks default full mappings (C/F) from the official CaseFolding.txt, including identity mappings for every Unicode scalar value, as well as equality symmetry and folding idempotence for every listed full mapping.
+PHP 8.5 mbstring uses Unicode 17.0 data regardless of the runtime ICU version (see [PHP mbstring manual](https://www.php.net/mbstring)). The additional runner requires the complete 1,585-entry default full mapping for Unicode 17.0 and checks default full mappings (C/F) from the official CaseFolding.txt, including identity mappings for every Unicode scalar value, as well as equality symmetry and folding idempotence for every listed full mapping.
 
 ```bash
 curl --fail --location --retry 3 "https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt" -o /tmp/componenta-unicode/CaseFolding.txt

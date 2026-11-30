@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Componenta\String\NormalizationForm;
 use Componenta\String\ComparisonMode;
+use Componenta\String\Tools\UnicodeFixture;
 use function Componenta\String\str_equals;
 use function Componenta\String\str_chunks;
 use function Componenta\String\str_length;
@@ -14,6 +15,7 @@ use function Componenta\String\str_mask;
 use function Componenta\String\str_truncate;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
+require_once __DIR__ . '/UnicodeFixture.php';
 
 if ($argc !== 3) {
     fwrite(STDERR, "Usage: php tools/check-unicode.php NormalizationTest.txt GraphemeBreakTest.txt\n");
@@ -22,64 +24,14 @@ if ($argc !== 3) {
 
 $version = implode('.', array_slice(IntlChar::getUnicodeVersion(), 0, 3));
 
-function textFromHex(string $sequence): string
-{
-    $result = '';
-    foreach (explode(' ', trim($sequence)) as $hex) {
-        if (preg_match('/\A[0-9A-Fa-f]+\z/D', $hex) !== 1) {
-            throw new RuntimeException('Invalid Unicode code point in fixture.');
-        }
-
-        $character = mb_chr((int) hexdec($hex), 'UTF-8');
-        if ($character === false) {
-            throw new RuntimeException('Unable to decode fixture code point.');
-        }
-        $result .= $character;
-    }
-
-    return $result;
-}
-
-/** @return Generator<int, string> */
-function vectors(string $path, string $expectedHeader): Generator
-{
-    $handle = fopen($path, 'rb');
-    if ($handle === false) {
-        throw new RuntimeException('Unable to open ' . $path);
-    }
-
-    try {
-        $header = fgets($handle);
-        if ($header === false || !str_contains($header, $expectedHeader)) {
-            throw new RuntimeException('Fixture must match ICU Unicode version: ' . $expectedHeader);
-        }
-
-        $line = 1;
-        while (($text = fgets($handle)) !== false) {
-            ++$line;
-            $text = trim(explode('#', $text, 2)[0]);
-            if ($text !== '' && !str_starts_with($text, '@')) {
-                yield $line => $text;
-            }
-        }
-
-        if (!feof($handle)) {
-            throw new RuntimeException('Unable to read complete fixture: ' . $path);
-        }
-    } finally {
-        fclose($handle);
-    }
-}
-
 $checks = 0;
 $normalizationVectors = 0;
-foreach (vectors($argv[1], 'NormalizationTest-' . $version . '.txt') as $line => $vector) {
-    $fields = explode(';', $vector);
-    if (count($fields) < 5) {
-        throw new RuntimeException('Malformed normalization vector on line ' . $line);
+$partOne = [];
+foreach (UnicodeFixture::normalizationRows($argv[1], $version) as $line => [$section, $values]) {
+    if ($section === 1) {
+        $partOne[$values[0]] = true;
     }
 
-    $values = array_map(textFromHex(...), array_slice($fields, 0, 5));
     foreach ($values as $index => $value) {
         foreach ([
             [NormalizationForm::NFC, $index < 3 ? 1 : 3],
@@ -107,28 +59,38 @@ foreach (vectors($argv[1], 'NormalizationTest-' . $version . '.txt') as $line =>
     ++$normalizationVectors;
 }
 
-$graphemeVectors = 0;
-foreach (vectors($argv[2], 'GraphemeBreakTest-' . $version . '.txt') as $line => $vector) {
-    $tokens = preg_split('/\s+/', $vector);
-    if ($tokens === false || count($tokens) < 3 || $tokens[0] !== '÷' || end($tokens) !== '÷') {
-        throw new RuntimeException('Malformed grapheme vector on line ' . $line);
+// UAX #15 conformance condition 2: every scalar not explicitly listed
+// as c1 in Part 1 must be unchanged in all four normalization forms.
+// Unassigned scalars and noncharacters must also remain unchanged.
+$identityScalars = 0;
+$identityChecks = 0;
+$forms = NormalizationForm::cases();
+for ($point = 0; $point <= 0x10FFFF; ++$point) {
+    if ($point >= 0xD800 && $point <= 0xDFFF) {
+        continue;
     }
 
-    $clusters = [];
-    $points = [];
-    $current = '';
-    foreach ($tokens as $token) {
-        if ($token === '÷') {
-            if ($current !== '') {
-                $clusters[] = $current;
-                $current = '';
-            }
-        } elseif ($token !== '×') {
-            $point = textFromHex($token);
-            $points[] = $point;
-            $current .= $point;
-        }
+    $value = UnicodeFixture::utf8($point);
+    if (isset($partOne[$value])) {
+        continue;
     }
+
+    foreach ($forms as $form) {
+        if (str_normalize($value, $form) !== $value) {
+            throw new RuntimeException(sprintf('Normalization identity mismatch at U+%04X, %s.', $point, $form->name));
+        }
+        ++$identityChecks;
+    }
+    ++$identityScalars;
+}
+
+$graphemeVectors = 0;
+foreach (UnicodeFixture::rows($argv[2], 'GraphemeBreakTest-' . $version . '.txt', requireCount: true) as $line => [$section, $vector]) {
+    if ($section !== null) {
+        throw new RuntimeException('Unexpected section in grapheme fixture on line ' . $line);
+    }
+
+    [$clusters, $points] = UnicodeFixture::graphemes($vector);
 
     $value = implode('', $clusters);
     if (str_chunks($value) !== $clusters || str_length($value) !== count($clusters)) {
@@ -229,3 +191,6 @@ if ($normalizationVectors === 0 || $graphemeVectors === 0) {
 
 printf("Unicode %s: %d normalization vectors, %d grapheme vectors, %d checks passed.\n",
     $version, $normalizationVectors, $graphemeVectors, $checks);
+
+printf("Unicode %s normalization identity: %d scalar values, %d checks passed.\n",
+    $version, $identityScalars, $identityChecks);
