@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\String;
 
+use Closure;
 use Componenta\String\Internal\Unicode;
 use InvalidArgumentException;
 use IntlException;
@@ -26,23 +27,11 @@ final readonly class IcuTransliterator implements TransliteratorInterface
             throw new InvalidArgumentException('Transform identifier must not contain NUL.');
         }
 
-        // intl.error_level may emit a diagnostic before returning null or
-        // raising IntlException. Do not let an application handler replace the
-        // public argument exception. No ini setting is changed.
-        $errorLevel = (int) ini_get('intl.error_level');
-        if ($errorLevel !== 0) {
-            set_error_handler(static fn(int $severity, string $message): bool => true, $errorLevel);
-        }
-
         try {
-            $this->transliterator = Transliterator::create($id)
+            $this->transliterator = self::withoutNativeDiagnostics(static fn(): ?Transliterator => Transliterator::create($id))
                 ?? throw new InvalidArgumentException('Invalid ICU transform identifier.');
         } catch (IntlException $exception) {
             throw new InvalidArgumentException('Invalid ICU transform identifier.', previous: $exception);
-        } finally {
-            if ($errorLevel !== 0) {
-                restore_error_handler();
-            }
         }
     }
 
@@ -50,7 +39,7 @@ final readonly class IcuTransliterator implements TransliteratorInterface
     {
         Unicode::requireValid($value);
         try {
-            $result = $this->transliterator->transliterate($value);
+            $result = self::withoutNativeDiagnostics(fn(): string|false => $this->transliterator->transliterate($value));
         } catch (IntlException $exception) {
             throw new RuntimeException('ICU transliteration failed.', previous: $exception);
         }
@@ -61,4 +50,30 @@ final readonly class IcuTransliterator implements TransliteratorInterface
 
         return $result;
     }
+
+    /**
+     * Native intl calls may report a warning before returning a failure or
+     * throwing IntlException. Preserve the documented exception type even
+     * with a legacy error_level and an application handler that throws.
+     * Only synchronous ICU calls, without application callbacks, enter here.
+     *
+     * @template T
+     * @param Closure(): T $operation
+     * @return T
+     */
+    private static function withoutNativeDiagnostics(Closure $operation): mixed
+    {
+        $errorLevel = (int) ini_get('intl.error_level');
+        if ($errorLevel === 0) {
+            return $operation();
+        }
+
+        set_error_handler(static fn(int $severity, string $message): bool => true, $errorLevel);
+        try {
+            return $operation();
+        } finally {
+            restore_error_handler();
+        }
+    }
+
 }

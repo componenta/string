@@ -110,7 +110,7 @@ it('reports a genuine slug processing failure when PCRE refuses a match', functi
     }
 });
 
-it('keeps transliterator argument errors independent of intl diagnostics and restores handlers', function (): void {
+it('keeps transliterator argument and processing errors independent of intl diagnostics and restores handlers', function (): void {
     $oldLevel = ini_get('intl.error_level');
     $oldExceptions = ini_get('intl.use_exceptions');
     // PHP 8.5 deprecates configuring a nonzero intl.error_level. Exercise
@@ -146,6 +146,16 @@ it('keeps transliterator argument errors independent of intl diagnostics and res
                 ->and(get_error_handler())->toBe($handler)
                 ->and((new IcuTransliterator('Latin-ASCII'))->transliterate('Crème'))->toBe('Creme')
                 ->and(get_error_handler())->toBe($handler)
+                ->and(ini_get('intl.error_level'))->toBe((string) E_WARNING)
+                ->and(ini_get('intl.use_exceptions'))->toBe($setting);
+
+            $decoder = new IcuTransliterator('Hex-Any/Java');
+            expect($decoder->transliterate('\u0041'))->toBe('A')
+                ->and(get_error_handler())->toBe($handler)
+                ->and(fn() => $decoder->transliterate('\uD800'))
+                ->toThrow(RuntimeException::class, 'ICU transliteration failed.')
+                ->and(get_error_handler())->toBe($handler)
+                ->and($decoder->transliterate('\uD83D\uDE00'))->toBe('😀')
                 ->and(ini_get('intl.error_level'))->toBe((string) E_WARNING)
                 ->and(ini_get('intl.use_exceptions'))->toBe($setting);
         }
