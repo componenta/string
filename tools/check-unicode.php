@@ -10,6 +10,8 @@ use function Componenta\String\str_length;
 use function Componenta\String\str_normalize;
 use function Componenta\String\str_position;
 use function Componenta\String\str_slice;
+use function Componenta\String\str_mask;
+use function Componenta\String\str_truncate;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -113,6 +115,7 @@ foreach (vectors($argv[2], 'GraphemeBreakTest-' . $version . '.txt') as $line =>
     }
 
     $clusters = [];
+    $points = [];
     $current = '';
     foreach ($tokens as $token) {
         if ($token === '÷') {
@@ -121,7 +124,9 @@ foreach (vectors($argv[2], 'GraphemeBreakTest-' . $version . '.txt') as $line =>
                 $current = '';
             }
         } elseif ($token !== '×') {
-            $current .= textFromHex($token);
+            $point = textFromHex($token);
+            $points[] = $point;
+            $current .= $point;
         }
     }
 
@@ -137,6 +142,84 @@ foreach (vectors($argv[2], 'GraphemeBreakTest-' . $version . '.txt') as $line =>
         }
         $checks += 2;
     }
+    // Derive ranges and search expectations from the official boundary
+    // markers, not from the implementation's own segmentation.
+    $count = count($clusters);
+    $boundaries = [0];
+    foreach ($clusters as $cluster) {
+        $boundaries[] = end($boundaries) + strlen($cluster);
+    }
+
+    for ($size = 1; $size <= $count + 1; ++$size) {
+        $expected = array_map(static fn(array $chunk): string => implode('', $chunk), array_chunk($clusters, $size));
+        if (str_chunks($value, $size) !== $expected) {
+            throw new RuntimeException(sprintf('Chunk mismatch on line %d, size %d', $line, $size));
+        }
+        ++$checks;
+    }
+
+    for ($offset = 0; $offset <= $count + 1; ++$offset) {
+        $expected = implode('', array_slice($clusters, $offset));
+        if (str_slice($value, $offset) !== $expected) {
+            throw new RuntimeException(sprintf('Remainder mismatch on line %d, offset %d', $line, $offset));
+        }
+        ++$checks;
+
+        for ($size = 0; $size <= $count + 1; ++$size) {
+            $expected = implode('', array_slice($clusters, $offset, $size));
+            if (str_slice($value, $offset, $size) !== $expected) {
+                throw new RuntimeException(sprintf('Slice mismatch on line %d, offset %d, size %d', $line, $offset, $size));
+            }
+            ++$checks;
+
+            $expected = $offset + $size >= $count
+                ? str_repeat('*', $count)
+                : implode('', array_slice($clusters, 0, $offset))
+                    . str_repeat('*', $count - $offset - $size)
+                    . ($size === 0 ? '' : implode('', array_slice($clusters, -$size)));
+            if (str_mask($value, $offset, $size) !== $expected) {
+                throw new RuntimeException(sprintf('Mask mismatch on line %d, prefix %d, suffix %d', $line, $offset, $size));
+            }
+            ++$checks;
+        }
+    }
+
+    for ($limit = 0; $limit <= $count + 1; ++$limit) {
+        $expected = $limit >= $count ? $value : ($limit === 0 ? '' : implode('', array_slice($clusters, 0, $limit - 1)) . '…');
+        if (str_truncate($value, $limit) !== $expected) {
+            throw new RuntimeException(sprintf('Truncation mismatch on line %d, limit %d', $line, $limit));
+        }
+        ++$checks;
+    }
+
+    // Include every contiguous code-point range, including ranges inside a
+    // grapheme, as well as an empty needle and an ordinarily absent string.
+    $needles = ['', "\u{10FFFF}\u{10FFFF}\u{10FFFF}"];
+    for ($start = 0; $start < count($points); ++$start) {
+        for ($end = $start + 1; $end <= count($points); ++$end) {
+            $needles[] = implode('', array_slice($points, $start, $end - $start));
+        }
+    }
+
+    foreach (array_unique($needles) as $needle) {
+        for ($offset = 0; $offset <= $count + 1; ++$offset) {
+            $expected = null;
+            for ($index = $offset; $index <= $count; ++$index) {
+                $start = $boundaries[$index];
+                if (in_array($start + strlen($needle), $boundaries, true)
+                    && substr($value, $start, strlen($needle)) === $needle) {
+                    $expected = $index;
+                    break;
+                }
+            }
+
+            if (str_position($value, $needle, $offset) !== $expected) {
+                throw new RuntimeException(sprintf('Search mismatch on line %d, needle %s, offset %d', $line, bin2hex($needle), $offset));
+            }
+            ++$checks;
+        }
+    }
+
     ++$graphemeVectors;
 }
 

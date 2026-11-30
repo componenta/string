@@ -10,7 +10,7 @@ curl --fail --location --retry 3 "https://www.unicode.org/Public/$version/ucd/au
 composer conformance -- /tmp/componenta-unicode/NormalizationTest.txt /tmp/componenta-unicode/GraphemeBreakTest.txt
 ```
 
-The runner rejects mismatched fixture versions and empty datasets; it verifies all four normalization forms, grapheme chunking, length, slicing and exact matching of each cluster from its boundary. Word segmentation may have ICU locale tailoring. Full case folding uses mbstring's Unicode data, which may have a different version from ICU; the Pest suite separately checks its default and canonical caseless contracts.
+The runner rejects mismatched fixture versions and empty datasets; it verifies all four normalization forms, grapheme chunking at all chunk sizes, length, all bounded slices and remainders, masking with every relevant prefix/suffix combination, truncation budgets, and exact matching for all contiguous code-point substrings (including partial graphemes, an empty needle and missing matches) from every relevant offset. Expected boundaries come directly from the official test vectors. Word segmentation may have ICU locale tailoring. Full case folding uses mbstring's Unicode data, which may have a different version from ICU; the Pest suite separately checks its default and canonical caseless contracts.
 
 Data: [Unicode Character Database](https://www.unicode.org/ucd/), [Unicode data license](https://www.unicode.org/license.txt). The fixtures are fetched separately, not redistributed in this repository.
 

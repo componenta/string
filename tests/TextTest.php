@@ -79,6 +79,10 @@ it('does not exceed the truncation budget on diverse boundaries', function (): v
 it('masks by grapheme and never reveals all through overlapping visible ranges', function (): void {
     expect(str_mask('abcdef', 2, 2))->toBe('ab**ef')
         ->and(str_mask('abc', 2, 2))->toBe('***')
+        ->and(str_mask('abc', 1, 2))->toBe('***')
+        ->and(str_mask('abc', 2, 1))->toBe('***')
+        ->and(str_mask('abc', 0, 3))->toBe('***')
+        ->and(str_mask('abc', 3, 0))->toBe('***')
         ->and(str_mask('abc', PHP_INT_MAX, PHP_INT_MAX))->toBe('***')
         ->and(str_mask("e\u{0301}👩🏽‍💻z", 1, 1, '•'))->toBe("e\u{0301}•z")
         ->and(str_mask('abc'))->toBe('***')
@@ -255,7 +259,7 @@ it('enforces explicit delimiters and default arguments for ordinary calls', func
 });
 
 it('accepts exactly the Unicode general categories promised for masking', function (): void {
-    foreach (['A', 'a', 'ǅ', 'ʰ', '中', '9', 'Ⅳ', '²', '-', '(', ')', '_', '!', '‘', '’', '+', '€', 'ˆ', '★'] as $mask) {
+    foreach (['A', 'a', 'ǅ', 'ʰ', '中', '9', 'Ⅳ', '²', '-', '(', ')', '_', '!', '‘', '’', '+', '€', '^', '¨', '★'] as $mask) {
         expect(str_mask("e\u{0301}x", mask: $mask))->toBe($mask . $mask);
     }
 

@@ -255,3 +255,10 @@ it('finds matches whose next eligible start boundary skips several false byte ma
         ->and(str_position("a\u{0301}x\u{0301}xa", 'xa'))->toBe(2)
         ->and(str_position("a\u{0301}ba\u{0301}ab", 'ab'))->toBe(3);
 });
+
+it('continues past multiple interior matches before a standalone combining mark', function (): void {
+    $value = "a\u{0301}b\u{0301}c\u{0301}\n\u{0301}";
+    expect(str_position($value, "\u{0301}"))->toBe(4)
+        ->and(str_position($value, "\u{0301}", 2))->toBe(4)
+        ->and(str_position($value, "\u{0301}", 5))->toBeNull();
+});
