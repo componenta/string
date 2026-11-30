@@ -337,7 +337,9 @@ function str_convert_encoding(string $value, string $from, string $to): string
     // the encoding and validate the input before calling iconv.
     try {
         $validInput = mb_check_encoding($value, $from);
-        mb_check_encoding('', $to);
+        if (!mb_check_encoding('', $to)) {
+            throw new InvalidArgumentException('Unsupported target encoding.');
+        }
     } catch (\ValueError $exception) {
         throw new InvalidArgumentException('Unsupported encoding.', previous: $exception);
     }

@@ -31,4 +31,4 @@ str_snake('XMLHttpRequest'); // xml_http_request
 
 [Контракты API](docs/api.md) описывают точное поведение, включая отсутствующие разделители, пустые строки и недопустимые аргументы. Нормализацию и нечувствительное к регистру сравнение нельзя автоматически применять к паролям, токенам и протокольным идентификаторам.
 
-Проверки: `composer test`, `composer analyse`, `composer coverage`, `composer bench`. Мутационные тесты: `composer mutation`. Для покрытия нужен Xdebug или PCOV. [Проверка по официальным данным Unicode](docs/conformance.md).
+Проверки: `composer test`, `composer analyse`, `composer coverage`, `composer bench`. Мутационные тесты: `composer mutation` (Bash, временная изолированная копия; штатная автозагрузка не изменяется). Для покрытия нужен Xdebug или PCOV. [Проверка по официальным данным Unicode](docs/conformance.md).

@@ -22,4 +22,3 @@ jobs:
       - run: composer coverage
       - run: XDEBUG_MODE=off composer bench
       - run: composer mutation
-        if: success() || failure()
