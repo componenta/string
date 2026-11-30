@@ -140,3 +140,17 @@ it('keeps the prefix table compact during an adversarial full scan', function ()
         // An additional byte for each entry would exceed this budget.
         ->and($allocated)->toBeLessThan(4 * strlen($needle) + 128_000);
 });
+
+it('retains the high part of a failure link when a long repeated prefix mismatches', function (): void {
+    // At the first mismatching byte, the correct failure link exceeds
+    // 255. Losing its second byte skips the overlapping match at offset 1.
+    foreach ([256, 300, 511, 512, 1024] as $length) {
+        $needle = str_repeat('a', $length) . 'b';
+        $value = 'a' . $needle . 'a' . $needle;
+        $cursor = new LiteralMatchCursor($value, $needle, 0);
+
+        expect($cursor->findAtOrAfter(0))->toBe(1)
+            ->and($cursor->findAtOrAfter(2))->toBe($length + 3)
+            ->and($cursor->findAtOrAfter($length + 4))->toBeFalse();
+    }
+});

@@ -126,3 +126,28 @@ it('avoids building a long prefix table when an eligible complementary anchor is
             ->and($allocated)->toBeLessThan(256_000);
     }
 });
+
+it('does not rescan or allocate a prefix table for an already rejected sole anchor pair', function (): void {
+    $left = str_repeat('a', 128_000);
+    $right = str_repeat('b', 128_000);
+    $needle = $left . 'X' . $right;
+    $value = $left . 'Y' . $right . 'z';
+
+    // Both anchors exist, but only at the already rejected candidate.
+    // Including that candidate again would allocate a 1 MB KMP table.
+    expect(LiteralSearch::first('a', 'a'))->toBe(0)
+        ->and(LiteralSearch::last('a', 'a'))->toBe(0);
+
+    foreach ([
+        static fn(): int|false => LiteralSearch::first($value, $needle),
+        static fn(): int|false => LiteralSearch::last($value, $needle),
+    ] as $search) {
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $result = $search();
+        $allocated = memory_get_peak_usage() - $before;
+
+        expect($result)->toBeFalse()
+            ->and($allocated)->toBeLessThan(256_000);
+    }
+});
