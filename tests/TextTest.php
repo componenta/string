@@ -146,3 +146,51 @@ it('rejects invalid Unicode scalars even when iconv accepts them', function (): 
         ->and(fn() => str_convert_encoding("\x00\xD8", 'UTF-16LE', 'UTF-8'))->toThrow(InvalidArgumentException::class)
         ->and(fn() => str_convert_encoding('a', 'UTF-8', 'NONEXISTENT-ENCODING'))->toThrow(InvalidArgumentException::class);
 });
+
+it('validates input and suffix before zero-budget and no-op branches', function (): void {
+    expect(fn() => str_truncate("\xFF", 100))->toThrow(InvalidArgumentException::class, 'Expected valid UTF-8.')
+        ->and(fn() => str_truncate("\xFF", 0))->toThrow(InvalidArgumentException::class, 'Expected valid UTF-8.')
+        ->and(fn() => str_mask("\xFF"))->toThrow(InvalidArgumentException::class, 'Expected valid UTF-8.')
+        ->and(fn() => str_mask('', mask: "\xFF"))->toThrow(InvalidArgumentException::class, 'Expected valid UTF-8.')
+        ->and(fn() => str_truncate_words("\xFF", 0))->toThrow(InvalidArgumentException::class, 'Expected valid UTF-8.')
+        ->and(fn() => str_truncate_words('abc', 1, locale: ''))->toThrow(InvalidArgumentException::class);
+});
+
+it('distinguishes invalid encoding names from native conversion failures', function (): void {
+    foreach (['', 'UTF-8//IGNORE', "UTF-8\0", ' UTF-8', 'UTF-8/'] as $name) {
+        expect(fn() => str_convert_encoding('a', $name, 'UTF-8'))
+            ->toThrow(InvalidArgumentException::class, 'Encoding names must be explicit')
+            ->and(fn() => str_convert_encoding('a', 'UTF-8', $name))
+            ->toThrow(InvalidArgumentException::class, 'Encoding names must be explicit');
+    }
+    expect(str_convert_encoding('x', 'UTF-8', 'UTF-32LE'))->toBe("x\0\0\0")
+        ->and(str_convert_encoding('x', 'UTF-8', 'UTF-16LE'))->toBe("x\0");
+});
+
+it('does not emit native conversion diagnostics to application output', function (): void {
+    $display = ini_get('display_errors');
+    $log = ini_get('log_errors');
+    ini_set('display_errors', '1');
+    ini_set('log_errors', '0');
+    ob_start();
+
+    try {
+        expect(fn() => str_convert_encoding('é', 'UTF-8', 'ASCII'))->toThrow(InvalidArgumentException::class);
+        expect(ob_get_contents())->toBe('');
+    } finally {
+        ob_end_clean();
+        ini_set('display_errors', (string) $display);
+        ini_set('log_errors', (string) $log);
+    }
+});
+
+it('reports PCRE resource exhaustion instead of returning altered text', function (): void {
+    $old = ini_get('pcre.backtrack_limit');
+    try {
+        ini_set('pcre.backtrack_limit', '0');
+        expect(fn() => str_collapse_whitespace('a  b'))
+            ->toThrow(RuntimeException::class, 'Unicode pattern failed: Backtrack limit exhausted');
+    } finally {
+        ini_set('pcre.backtrack_limit', (string) $old);
+    }
+});

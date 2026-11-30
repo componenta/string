@@ -20,7 +20,7 @@ Unicode data and segmentation depend on installed PHP/ICU/PCRE versions; do not 
 | `str_chunks(string $value, int $size = 1, LengthUnit $unit = Grapheme): array` | Positive chunk size; list of nonempty chunks; final chunk may be shorter; empty input gives []. |
 | `str_position(string $value, string $needle, int $offset = 0, LengthUnit $unit = Grapheme): ?int` | Exact first match from a nonnegative offset. Returns zero-based position or null. Empty needle matches offset if in bounds, including the end. Grapheme mode requires both match boundaries. |
 
-Byte slices and byte truncation can intentionally produce malformed UTF-8. Unlike ICU collation search, grapheme search does not equate canonical spellings or ignore variation selectors. Code-point search can match part of a grapheme. Case-folded positions are deliberately not exposed: full folding can expand a code point and would require an explicit mapping to original offsets.
+Byte slices and byte truncation can intentionally produce malformed UTF-8. Unlike ICU collation search, grapheme search does not equate canonical spellings or ignore variation selectors. Code-point search can match part of a grapheme. Grapheme search uses native byte search and an ASCII fast path (except CRLF). Repeated rejected matches traverse ICU boundaries in increasing order without building a full grapheme array. Case-folded positions are deliberately not exposed: full folding can expand a code point and would require an explicit mapping to original offsets.
 
 ## Equality and normalization
 

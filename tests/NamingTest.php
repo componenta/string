@@ -79,3 +79,15 @@ it('rejects unknown ICU transformations with and without native intl exceptions'
         ini_set('intl.use_exceptions', (string) $old);
     }
 });
+
+it('distinguishes an empty ICU transform from an unrecognized transform', function (): void {
+    expect(fn() => new IcuTransliterator(''))
+        ->toThrow(InvalidArgumentException::class, 'Transform identifier must not be empty.');
+});
+
+it('handles long combining-mark sequences without changing their order', function (): void {
+    $marks = str_repeat("\u{0350}", 4096);
+    expect(str_name_words('a' . $marks . 'B'))->toBe(['a' . $marks, 'B'])
+        ->and(str_name_words('AB' . $marks . 'c'))->toBe(['A', 'B' . $marks . 'c'])
+        ->and(str_name_words('a' . $marks . 'b'))->toBe(['a' . $marks . 'b']);
+});

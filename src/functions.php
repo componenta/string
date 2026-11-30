@@ -277,8 +277,8 @@ function str_name_words(string $value): array
     Unicode::requireValid($value);
     $value = Unicode::normalize($value, NormalizationForm::NFC);
 
-    $value = Unicode::replace('/([\p{Ll}\p{N}]\p{M}*)(?=[\p{Lu}\p{Lt}])/u', '$1 ', $value);
-    $value = Unicode::replace('/([\p{Lu}\p{Lt}]\p{M}*)(?=[\p{Lu}\p{Lt}]\p{M}*\p{Ll})/u', '$1 ', $value);
+    $value = Unicode::replace('/([\p{Ll}\p{N}]\p{M}*+)(?=[\p{Lu}\p{Lt}])/u', '$1 ', $value);
+    $value = Unicode::replace('/([\p{Lu}\p{Lt}]\p{M}*+)(?=[\p{Lu}\p{Lt}]\p{M}*+\p{Ll})/u', '$1 ', $value);
 
     $parts = preg_split('/[^\p{L}\p{N}\p{M}]+/u', $value, -1, PREG_SPLIT_NO_EMPTY);
 

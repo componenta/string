@@ -146,3 +146,94 @@ it('finds no match after the requested grapheme boundary', function (): void {
         ->and(str_position('é', '', 1))->toBe(1)
         ->and(str_position('é', '', 2))->toBeNull();
 });
+
+it('clamps ranges beyond the Unicode unit count and preserves null length', function (): void {
+    $value = "👩🏽‍💻é";
+    expect(str_slice($value, 3))->toBe('')
+        ->and(str_slice($value, 1))->toBe('é')
+        ->and(str_slice($value, 0, 0))->toBe('')
+        ->and(str_slice($value, 8, unit: LengthUnit::CodePoint))->toBe('')
+        ->and(str_slice($value, 1, unit: LengthUnit::CodePoint))->toBe('🏽‍💻é')
+        ->and(str_slice($value, 1, unit: LengthUnit::Byte))->toBe(substr($value, 1));
+});
+
+it('searches ASCII including NUL and preserves CRLF as a single grapheme', function (): void {
+    expect(str_position("a\0b\0c", "\0", 2))->toBe(3)
+        ->and(str_position("a\r\nb\nc", "\n"))->toBe(3)
+        ->and(str_position("a\r\nb\nc", "\r\n"))->toBe(1)
+        ->and(str_position("a\r\nb\nc", 'b', 2))->toBe(2)
+        ->and(str_position("a\r\nb\nc", 'b', 3))->toBeNull()
+        ->and(str_position("\r\n", '', 1))->toBe(1)
+        ->and(str_position("\r\n", '', 2))->toBeNull()
+        ->and(str_position("\r\n", "\n"))->toBeNull();
+});
+
+it('finds literal matches after unequal-width graphemes at nonzero offsets', function (): void {
+    $value = "👩🏽‍💻aéz";
+    expect(str_position($value, 'a', 1))->toBe(1)
+        ->and(str_position($value, 'é', 2))->toBe(2)
+        ->and(str_position($value, 'a', 2))->toBeNull()
+        ->and(str_position($value, 'z', 3))->toBe(3)
+        ->and(str_position($value, 'z', 5))->toBeNull();
+});
+
+it('rejects repeated partial grapheme matches without skipping valid overlaps', function (): void {
+    $pair = '🇸🇪';
+    $value = str_repeat($pair, 512) . '🇸';
+    expect(str_position($value, '🇸'))->toBe(512)
+        ->and(str_position($value, '🇪'))->toBeNull()
+        ->and(str_position($value, '🇸', 256))->toBe(512)
+        ->and(str_position(str_repeat("a\u{0301}", 512) . 'a', 'a'))->toBe(512)
+        ->and(str_position(str_repeat("\r\n", 512) . "\r", "\r"))->toBe(512)
+        ->and(str_position("a\u{0301}aaaa", 'aa'))->toBe(1)
+        ->and(str_position("a\u{0301}\u{0301}", "\u{0301}"))->toBeNull();
+});
+
+it('agrees with an exhaustive explicit grapheme-boundary search oracle for all small cases', function (): void {
+    $alphabet = ['a', 'b', "\u{0301}", "\r", "\n", '🇸', '🇪', '👩', "\u{200D}", '💻'];
+    $needles = ['', 'a', 'b', "\u{0301}", "a\u{0301}", "\r", "\n", "\r\n", '🇸', '🇪', '🇸🇪', '👩‍💻'];
+    $inputs = [''];
+    foreach ($alphabet as $a) {
+        $inputs[] = $a;
+        foreach ($alphabet as $b) {
+            $inputs[] = $a . $b;
+            foreach (['a', "\u{0301}", '🇸', '💻'] as $c) {
+                $inputs[] = $a . $b . $c;
+            }
+        }
+    }
+
+    foreach ($inputs as $value) {
+        // Independently enumerate literal byte ranges using ICU segmentation.
+        // The separate UAX #29 conformance runner validates the segmenter.
+        $clusters = str_chunks($value);
+        $boundaries = [0];
+        foreach ($clusters as $cluster) {
+            $boundaries[] = end($boundaries) + strlen($cluster);
+        }
+
+        foreach ($needles as $needle) {
+            for ($offset = 0; $offset <= count($clusters) + 1; ++$offset) {
+                $expected = null;
+                for ($index = $offset; $index < count($boundaries); ++$index) {
+                    $start = $boundaries[$index];
+                    if (in_array($start + strlen($needle), $boundaries, true)
+                        && substr($value, $start, strlen($needle)) === $needle) {
+                        $expected = $index;
+                        break;
+                    }
+                }
+                $actual = str_position($value, $needle, $offset);
+                if ($actual !== $expected) {
+                    throw new RuntimeException(sprintf(
+                        'Mismatch: input=%s needle=%s offset=%d expected=%s actual=%s',
+                        bin2hex($value), bin2hex($needle), $offset,
+                        var_export($expected, true), var_export($actual, true),
+                    ));
+                }
+            }
+        }
+    }
+
+    expect(count($inputs))->toBe(511);
+});

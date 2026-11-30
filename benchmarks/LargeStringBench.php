@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Componenta\String\Benchmarks;
+
+use PhpBench\Attributes as Bench;
+use function Componenta\String\str_position;
+use function Componenta\String\str_snake;
+use function Componenta\String\str_truncate;
+
+#[Bench\BeforeMethods('prepare')]
+#[Bench\Revs(10)]
+#[Bench\Iterations(5)]
+final class LargeStringBench
+{
+    private string $ascii;
+    private string $regional;
+    private string $combining;
+
+    public function prepare(): void
+    {
+        $this->ascii = str_repeat('abcdefghij', 10000) . 'needle';
+        $this->regional = str_repeat('🇸🇪', 10000) . '🇸';
+        $this->combining = str_repeat("a\u{0301}", 10000) . 'a';
+    }
+
+    public function benchAsciiLateMatch(): void
+    {
+        str_position($this->ascii, 'needle');
+    }
+
+    public function benchUnicodeNoMatch(): void
+    {
+        str_position($this->combining, 'needle');
+    }
+
+    public function benchRegionalPartialMatches(): void
+    {
+        str_position($this->regional, '🇸');
+    }
+
+    public function benchCombiningPartialMatches(): void
+    {
+        str_position($this->combining, 'a');
+    }
+
+    public function benchTruncateLarge(): void
+    {
+        str_truncate($this->combining, 20);
+    }
+
+    public function benchLongCombiningName(): void
+    {
+        str_snake('a' . str_repeat("\u{0350}", 10000) . 'B');
+    }
+}

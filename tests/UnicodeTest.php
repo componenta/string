@@ -71,3 +71,9 @@ it('does not depend on mbstring internal encoding or change it', function (): vo
         mb_internal_encoding($old);
     }
 });
+
+it('rejects invalid UTF-8 in the left operand even when the right operand is valid', function (): void {
+    foreach ([ComparisonMode::UnicodeCaseless, ComparisonMode::Canonical, ComparisonMode::CanonicalCaseless] as $mode) {
+        expect(fn() => str_equals("\xFF", 'a', $mode))->toThrow(InvalidArgumentException::class, 'Expected valid UTF-8.');
+    }
+});
