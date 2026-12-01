@@ -39,7 +39,7 @@ final class Units
         // Every unit occupies at least one byte. Clamp huge integer arguments
         // before passing them to native extensions with smaller offset limits.
         $bytes = strlen($value);
-        if ($offset >= $bytes) {
+        if ($length === 0 || $offset >= $bytes) {
             return '';
         }
 
@@ -77,7 +77,11 @@ final class Units
             return [];
         }
 
-        $size = min($size, strlen($value));
+        // A byte-length upper bound also covers every Unicode unit count.
+        // Return the original string instead of copying it through intl.
+        if ($size >= strlen($value)) {
+            return [$value];
+        }
 
         return match ($unit) {
             LengthUnit::Byte => str_split($value, $size),

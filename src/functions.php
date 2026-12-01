@@ -186,7 +186,13 @@ function str_truncate(string $value, int $limit, string $suffix = '…', LengthU
         Unicode::requireValid($suffix);
     }
 
-    if (Units::length($value, $unit) <= $limit) {
+    if ($limit === 0) {
+        return '';
+    }
+
+    // Every unit occupies at least one byte. Skip Unicode segmentation
+    // when the byte length already proves the input fits the budget.
+    if (strlen($value) <= $limit || Units::length($value, $unit) <= $limit) {
         return $value;
     }
 

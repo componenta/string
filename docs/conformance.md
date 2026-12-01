@@ -54,3 +54,5 @@ The cursor tests also enforce the documented compact prefix-table memory bound o
 ## Text properties and binary equality
 
 Run `php tools/check-text-contracts.php` to test the public whitespace and hard-line-ending functions over all Unicode scalar values, with an explicit 25-scalar White_Space table from [Unicode 17.0 PropList.txt](https://www.unicode.org/Public/17.0.0/ucd/PropList.txt) and independently constructed UTF-8 bytes. The runner also tests every ordered pair of whitespace and hard-line-ending characters, including the CRLF exception, and all 65,536 ordered byte pairs for exact and ASCII-caseless comparison, including NUL-containing strings. It runs on each CI platform independently of mutation testing.
+
+Empty and whole-range operations also have resource-regression tests on large non-ASCII strings: public slicing, splitting and truncation must preserve exact results without allocating a large temporary string when byte-length bounds suffice. Invalid UTF-8 arguments remain rejected before these fast paths.
