@@ -8,8 +8,10 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.5'
           extensions: intl, mbstring, iconv, dom, xml, xmlwriter, simplexml
@@ -17,6 +19,9 @@ jobs:
           tools: composer:v2
       - run: composer validate --strict
       - run: composer install --prefer-dist --no-interaction
+      # PHPBench currently depends on abandoned doctrine/annotations.
+      # Report abandonment, but keep security advisory checks enforced.
+      - run: composer audit --locked --abandoned=report
       - run: find src tests benchmarks tools -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: composer analyse
       - run: composer coverage

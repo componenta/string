@@ -56,3 +56,7 @@ The cursor tests also enforce the documented compact prefix-table memory bound o
 Run `php tools/check-text-contracts.php` to test the public whitespace and hard-line-ending functions over all Unicode scalar values, with an explicit 25-scalar White_Space table from [Unicode 17.0 PropList.txt](https://www.unicode.org/Public/17.0.0/ucd/PropList.txt) and independently constructed UTF-8 bytes. The runner also tests every ordered pair of whitespace and hard-line-ending characters, including the CRLF exception, and all 65,536 ordered byte pairs for exact and ASCII-caseless comparison, including NUL-containing strings. It runs on each CI platform independently of mutation testing.
 
 Empty and whole-range operations also have resource-regression tests on large non-ASCII strings: public slicing, splitting and truncation must preserve exact results without allocating a large temporary string when byte-length bounds suffice. Invalid UTF-8 arguments remain rejected before these fast paths.
+
+## Dependency audit
+
+The quality workflow runs `composer audit --locked --abandoned=report` against the resolved dependency set. Security findings remain CI failures; abandoned development packages are reported separately. PHPBench currently requires the abandoned `doctrine/annotations` package. Neither PHPBench nor that transitive dependency is required by applications using Componenta String. The workflow pins its checkout and PHP setup actions to reviewed release commits and does not persist checkout credentials.
