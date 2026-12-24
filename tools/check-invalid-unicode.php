@@ -158,7 +158,8 @@ foreach (['UTF-32BE' => 'N', 'UTF-32LE' => 'V'] as $encoding => $format) {
     for ($point = 0x110000; $point <= 0x1100FF; ++$point) {
         $checks += rejectEncoding(pack($format, $point), $encoding);
     }
-    foreach ([0x1FFFFF, 0x200000, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF] as $point) {
+    // Pack the 0x80000000 and 0xFFFFFFFF bit patterns as signed integers even on 32-bit PHP.
+    foreach ([0x1FFFFF, 0x200000, 0x7FFFFFFF, ~0x7FFFFFFF, -1] as $point) {
         $checks += rejectEncoding(pack($format, $point), $encoding);
     }
     foreach (["\0", "\0\0", "\0\0\0", pack($format, 0x41) . "\0"] as $value) {

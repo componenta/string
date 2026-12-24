@@ -10,7 +10,7 @@
         "ext-mbstring": "*"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0",
+        "pestphp/pest": "^4.0 || ^5.5",
         "phpbench/phpbench": "^1.4",
         "phpstan/phpstan": "^2.1"
     },
@@ -38,5 +38,11 @@
             "pestphp/pest-plugin": true
         }
     },
-    "minimum-stability": "stable"
+    "minimum-stability": "stable",
+    "extra": {
+        "branch-alias": {
+            "dev-main": "1.0.x-dev",
+            "dev-dev": "1.0.x-dev"
+        }
+    }
 }
