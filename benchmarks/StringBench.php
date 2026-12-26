@@ -6,6 +6,7 @@ namespace Componenta\String\Benchmarks;
 
 use Componenta\String\ComparisonMode;
 use Componenta\String\LengthUnit;
+use LogicException;
 use function Componenta\String\str_equals;
 use function Componenta\String\str_length;
 use function Componenta\String\str_position;
@@ -15,42 +16,57 @@ use PhpBench\Attributes as Bench;
 
 #[Bench\Revs(1000)]
 #[Bench\Iterations(5)]
+#[Bench\BeforeMethods('verifyWorkloads')]
 final class StringBench
 {
     private const TEXT = "Привет e\u{0301} 👨‍👩‍👧‍👦";
 
-    public function benchByteLength(): void
+    public function verifyWorkloads(): void
     {
-        str_length(self::TEXT, LengthUnit::Byte);
+        if ($this->benchByteLength() !== 42
+            || $this->benchCodePointLength() !== 17
+            || $this->benchGraphemeLength() !== 10
+            || $this->benchGraphemePosition() !== 9
+            || !$this->benchCanonicalCaseless()
+            || $this->benchNaming() !== 'xml_http_привет_мир'
+            || $this->benchTruncate() !== 'Привет …'
+        ) {
+            throw new LogicException('Unexpected result for a short string benchmark.');
+        }
     }
 
-    public function benchCodePointLength(): void
+    public function benchByteLength(): int
     {
-        str_length(self::TEXT, LengthUnit::CodePoint);
+        return str_length(self::TEXT, LengthUnit::Byte);
     }
 
-    public function benchGraphemeLength(): void
+    public function benchCodePointLength(): int
     {
-        str_length(self::TEXT);
+        return str_length(self::TEXT, LengthUnit::CodePoint);
     }
 
-    public function benchGraphemePosition(): void
+    public function benchGraphemeLength(): int
     {
-        str_position(self::TEXT, '👨‍👩‍👧‍👦');
+        return str_length(self::TEXT);
     }
 
-    public function benchCanonicalCaseless(): void
+    public function benchGraphemePosition(): ?int
     {
-        str_equals('ÉCOLE', "e\u{0301}cole", ComparisonMode::CanonicalCaseless);
+        return str_position(self::TEXT, '👨‍👩‍👧‍👦');
     }
 
-    public function benchNaming(): void
+    public function benchCanonicalCaseless(): bool
     {
-        str_snake('XMLHttpПриветМир');
+        return str_equals('ÉCOLE', "e\u{0301}cole", ComparisonMode::CanonicalCaseless);
     }
 
-    public function benchTruncate(): void
+    public function benchNaming(): string
     {
-        str_truncate(self::TEXT, 8);
+        return str_snake('XMLHttpПриветМир');
+    }
+
+    public function benchTruncate(): string
+    {
+        return str_truncate(self::TEXT, 8);
     }
 }

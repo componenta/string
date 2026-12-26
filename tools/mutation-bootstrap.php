@@ -20,15 +20,25 @@ if (getenv('PEST_MUTATION_TESTING') === false) {
             $repository = $event->mutationSuite->repository;
             $total = $repository->total();
             $tested = $repository->tested();
+            $timeouts = $repository->timedOut();
+            $pending = $repository->notRun();
 
             printf(
                 "\nStrict mutation score: %.2f%% (%d/%d; timeouts: %d; pending: %d)\n",
                 $total === 0 ? 0.0 : 100.0 * $tested / $total,
                 $tested,
                 $total,
-                $repository->timedOut(),
-                $repository->notRun(),
+                $timeouts,
+                $pending,
             );
+
+            $receipt = getenv('COMPONENTA_STRING_MUTATION_RECEIPT');
+            if ($receipt !== false && file_put_contents(
+                $receipt,
+                json_encode(compact('total', 'tested', 'timeouts', 'pending'), JSON_THROW_ON_ERROR),
+            ) === false) {
+                throw new RuntimeException('Unable to write the strict mutation result.');
+            }
 
             foreach ($repository->all() as $collection) {
                 foreach ($collection->tests() as $test) {

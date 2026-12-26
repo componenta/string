@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\String\Benchmarks;
 
+use LogicException;
 use PhpBench\Attributes as Bench;
 use function Componenta\String\str_convert_encoding;
 use Componenta\String\LengthUnit;
@@ -38,70 +39,93 @@ final class LargeStringBench
         $this->missingLongNeedle = str_repeat('a', 32000) . 'b';
         $this->missingLongPrefix = 'b' . str_repeat('a', 32000);
         $this->falseComplementaryAnchors = str_repeat('a', 16000) . 'b' . str_repeat('a', 16000);
+
+        $leadingIndicator = "\x3C\xD8\xF8\xDD";
+        $flag = $leadingIndicator . "\x3C\xD8\xEA\xDD";
+        $expected = [
+            'benchAsciiLateMatch' => 100000,
+            'benchUnicodeNoMatch' => null,
+            'benchRegionalPartialMatches' => 10000,
+            'benchCombiningPartialMatches' => 10000,
+            'benchUtf8ToUtf16' => str_repeat($flag, 10000) . $leadingIndicator,
+            'benchUtf8Identity' => $this->regional,
+            'benchLongNeedlePartialMatches' => null,
+            'benchLongMissingByteNeedle' => null,
+            'benchLongMissingLastDelimiter' => null,
+            'benchLongMissingLastPrefix' => null,
+            'benchLongFalseComplementaryAnchors' => null,
+            'benchTruncateLarge' => str_repeat("a\u{0301}", 19) . '…',
+            'benchLongCombiningName' => 'a' . str_repeat("\u{0350}", 10000) . '_b',
+        ];
+        foreach ($expected as $subject => $result) {
+            if ($this->$subject() !== $result) {
+                throw new LogicException("Unexpected result for {$subject}.");
+            }
+        }
     }
 
-    public function benchAsciiLateMatch(): void
+    public function benchAsciiLateMatch(): ?int
     {
-        str_position($this->ascii, 'needle');
+        return str_position($this->ascii, 'needle');
     }
 
-    public function benchUnicodeNoMatch(): void
+    public function benchUnicodeNoMatch(): ?int
     {
-        str_position($this->combining, 'needle');
+        return str_position($this->combining, 'needle');
     }
 
-    public function benchRegionalPartialMatches(): void
+    public function benchRegionalPartialMatches(): ?int
     {
-        str_position($this->regional, '🇸');
+        return str_position($this->regional, '🇸');
     }
 
-    public function benchCombiningPartialMatches(): void
+    public function benchCombiningPartialMatches(): ?int
     {
-        str_position($this->combining, 'a');
+        return str_position($this->combining, 'a');
     }
 
-    public function benchUtf8ToUtf16(): void
+    public function benchUtf8ToUtf16(): string
     {
-        str_convert_encoding($this->regional, 'UTF-8', 'UTF-16LE');
+        return str_convert_encoding($this->regional, 'UTF-8', 'UTF-16LE');
     }
 
-    public function benchUtf8Identity(): void
+    public function benchUtf8Identity(): string
     {
-        str_convert_encoding($this->regional, 'UTF-8', 'UTF-8');
+        return str_convert_encoding($this->regional, 'UTF-8', 'UTF-8');
     }
 
-    public function benchLongNeedlePartialMatches(): void
+    public function benchLongNeedlePartialMatches(): ?int
     {
-        str_position($this->longRepeated, $this->longNeedle);
+        return str_position($this->longRepeated, $this->longNeedle);
     }
 
-    public function benchLongMissingByteNeedle(): void
+    public function benchLongMissingByteNeedle(): ?int
     {
-        str_position($this->repeatedAscii, $this->missingLongNeedle, unit: LengthUnit::Byte);
+        return str_position($this->repeatedAscii, $this->missingLongNeedle, unit: LengthUnit::Byte);
     }
 
-    public function benchLongMissingLastDelimiter(): void
+    public function benchLongMissingLastDelimiter(): ?string
     {
-        str_before($this->repeatedAscii, $this->missingLongNeedle, last: true);
+        return str_before($this->repeatedAscii, $this->missingLongNeedle, last: true);
     }
 
-    public function benchLongMissingLastPrefix(): void
+    public function benchLongMissingLastPrefix(): ?string
     {
-        str_before($this->repeatedAscii, $this->missingLongPrefix, last: true);
+        return str_before($this->repeatedAscii, $this->missingLongPrefix, last: true);
     }
 
-    public function benchLongFalseComplementaryAnchors(): void
+    public function benchLongFalseComplementaryAnchors(): ?int
     {
-        str_position($this->repeatedAscii, $this->falseComplementaryAnchors, unit: LengthUnit::Byte);
+        return str_position($this->repeatedAscii, $this->falseComplementaryAnchors, unit: LengthUnit::Byte);
     }
 
-    public function benchTruncateLarge(): void
+    public function benchTruncateLarge(): string
     {
-        str_truncate($this->combining, 20);
+        return str_truncate($this->combining, 20);
     }
 
-    public function benchLongCombiningName(): void
+    public function benchLongCombiningName(): string
     {
-        str_snake('a' . str_repeat("\u{0350}", 10000) . 'B');
+        return str_snake('a' . str_repeat("\u{0350}", 10000) . 'B');
     }
 }

@@ -50,10 +50,24 @@ it('normalizes only Unicode whitespace and hard line breaks', function (): void 
         ->and(fn() => str_lines("\xFF"))->toThrow(InvalidArgumentException::class);
 });
 
+it('rejects invalid encoding names before calling a native converter', function (string $encoding): void {
+    $diagnostic = 'Encoding names must be explicit, without conversion modifiers.';
+
+    expect(fn () => str_convert_encoding('text', $encoding, 'UTF-8'))
+        ->toThrow(InvalidArgumentException::class, $diagnostic)
+        ->and(fn () => str_convert_encoding('text', 'UTF-8', $encoding))
+        ->toThrow(InvalidArgumentException::class, $diagnostic);
+})->with([
+    'punctuation before the name' => ['-UTF-8'],
+    'conversion modifier after the name' => ['UTF-8//IGNORE'],
+    'empty name' => [''],
+]);
+
 it('truncates using a total budget including the suffix', function (): void {
     expect(str_truncate("a👩🏽‍💻e\u{0301}z", 3))->toBe('a👩🏽‍💻…')
         ->and(str_truncate("a👩🏽‍💻e\u{0301}z", 2, ''))->toBe('a👩🏽‍💻')
         ->and(str_truncate('abc', 3))->toBe('abc')
+        ->and(str_truncate('éé', 2, '!'))->toBe('éé')
         ->and(str_truncate('abc', 0))->toBe('')
         ->and(str_truncate('abcd', 1, '...'))->toBe('.')
         ->and(str_truncate('abcd', 2, '..'))->toBe('..')

@@ -49,7 +49,7 @@ The cursor tests also enforce the documented compact prefix-table memory bound o
 
 ## Mutation reporting
 
-`composer mutation` retains Pest's normal score and exit behavior, but the mutation-only bootstrap also subscribes to Pest 4's finished-suite event. It reports `Strict mutation score` as tested mutations divided by all generated mutations (timeouts, uncovered, surviving and pending mutations remain in the denominator) and identifies each timed-out mutation by source location, mutator, run-specific ID and duration. A timeout is not automatically credited as an assertion failure in this additional metric: some mutations genuinely prevent progress, whereas others may time out because a test or runner is slow. The standard Pest score and this conservative score are intentionally reported separately. This diagnostic uses the Pest 4 mutation plugin's event API; it is not part of the production package.
+`composer mutation` prints Pest's score and the strict score separately. The strict score divides tested mutations by all generated mutations and reports timed-out mutations by source location, mutator, run-specific ID and duration. CI sets `COMPONENTA_STRING_ENFORCE_STRICT_SCORE=1` to require a complete result with at least 90% tested mutations. Timeouts contribute to the denominator only. The mutation bootstrap uses the Pest mutation plugin's finished-suite event.
 
 ## Text properties and binary equality
 
