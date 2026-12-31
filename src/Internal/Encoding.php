@@ -8,6 +8,9 @@ use InvalidArgumentException;
 use RuntimeException;
 use ValueError;
 
+use function str_starts_with;
+use function substr;
+
 /** @internal */
 final class Encoding
 {

@@ -8,6 +8,11 @@ use Componenta\String\LengthUnit;
 use IntlBreakIterator;
 use RuntimeException;
 
+use function min;
+use function str_contains;
+use function strpos;
+use function substr;
+
 /** @internal Operations on previously validated strings, except in byte mode. */
 final class Units
 {

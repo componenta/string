@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Componenta\String\Internal;
 
+use function strpos;
+use function substr;
+
 /**
  * @internal Bounded native anchors for literal search, with a linear fallback.
  *

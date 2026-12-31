@@ -8,6 +8,8 @@ use Componenta\String\Internal\Unicode;
 use InvalidArgumentException;
 use RuntimeException;
 
+use function trim;
+
 final readonly class Slugger implements SluggerInterface
 {
     private TransliteratorInterface $transliterator;

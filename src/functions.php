@@ -13,6 +13,12 @@ use InvalidArgumentException;
 use IntlChar;
 use RuntimeException;
 
+use function implode;
+use function in_array;
+use function str_replace;
+use function substr;
+use function trim;
+
 /** Tests UTF-8 without changing input or global encoding settings. */
 function str_is_utf8(string $value): bool
 {

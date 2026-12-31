@@ -11,6 +11,8 @@ use IntlException;
 use RuntimeException;
 use Transliterator;
 
+use function str_contains;
+
 final readonly class IcuTransliterator implements TransliteratorInterface
 {
     private Transliterator $transliterator;

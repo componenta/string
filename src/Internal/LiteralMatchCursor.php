@@ -7,6 +7,8 @@ namespace Componenta\String\Internal;
 use Generator;
 use RuntimeException;
 
+use function min;
+
 /** @internal Monotonic exact byte-match cursor for overlapping long-needle searches. */
 final class LiteralMatchCursor
 {
